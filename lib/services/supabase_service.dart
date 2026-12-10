@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../models/person.dart';
 import '../models/debt.dart';
+import '../models/expense_split.dart';
 import '../models/payment.dart';
 
 class SupabaseService {
@@ -237,23 +238,26 @@ class SupabaseService {
   // ── Split expense ─────────────────────────────────────────
   static Future<void> createSplitExpense({
     required String description,
-    required double totalAmount,
-    required List<String> personIds,
-    required Map<String, double> shares, // personId → their share
+    required ExpenseSplit split,
   }) async {
+    split.validate();
     final groupId = _uuid.v4();
-
-    for (final personId in personIds) {
-      final share = shares[personId] ?? 0;
-      if (share <= 0) continue;
-      await addDebt(
-        personId: personId,
-        amount: share,
-        type: DebtType.lent,
-        description: 'Split: $description',
-        splitGroupId: groupId,
-      );
-    }
+    final ownerId = userId!;
+    // Same timestamp convention as addDebt, so split and normal debts show
+    // consistent times (the DB default now() would be stored as true UTC).
+    final createdAt = DateTime.now().toIso8601String();
+    await _client.from('debts').insert([
+      for (final share in split.sharesInPaise.entries)
+        {
+          'user_id': ownerId,
+          'person_id': share.key,
+          'amount': share.value / 100,
+          'description': 'Split: $description',
+          'type': 'lent',
+          'split_group_id': groupId,
+          'created_at': createdAt,
+        },
+    ]);
   }
 
   // ── Realtime streams ──────────────────────────────────────

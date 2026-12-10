@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
+import '../../models/expense_split.dart';
 import '../../models/person.dart';
 import '../../services/supabase_service.dart';
 import '../../widgets/person_avatar.dart';
@@ -17,11 +18,11 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
   final _amountController = TextEditingController();
   final _descController = TextEditingController();
   List<Person> _people = [];
-  Set<String> _selectedIds = {};
+  final Set<String> _selectedIds = {};
   bool _isLoading = false;
   bool _loadingPeople = true;
   bool _equalSplit = true;
-  Map<String, TextEditingController> _customAmounts = {};
+  final Map<String, TextEditingController> _customAmounts = {};
 
   @override
   void initState() {
@@ -49,12 +50,14 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
     }
   }
 
-  double get _totalAmount =>
-      double.tryParse(_amountController.text.trim()) ?? 0;
-
-  double get _perPersonAmount {
-    if (_selectedIds.isEmpty) return 0;
-    return _totalAmount / _selectedIds.length;
+  ExpenseSplit get _split {
+    if (_equalSplit) {
+      return ExpenseSplit.equal(_amountController.text, _selectedIds);
+    }
+    return ExpenseSplit.custom(_amountController.text, {
+      for (final personId in _selectedIds)
+        personId: _customAmounts[personId]?.text ?? '',
+    });
   }
 
   Future<void> _submit() async {
@@ -62,40 +65,19 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
       _showSnack('Please add a description');
       return;
     }
-    if (_totalAmount <= 0) {
-      _showSnack('Please enter a valid amount');
-      return;
-    }
-    if (_selectedIds.length < 2) {
-      _showSnack('Select at least 2 people to split');
-      return;
-    }
-
     setState(() => _isLoading = true);
 
     try {
-      final shares = <String, double>{};
-      if (_equalSplit) {
-        for (final id in _selectedIds) {
-          shares[id] = _perPersonAmount;
-        }
-      } else {
-        for (final id in _selectedIds) {
-          final c = _customAmounts[id];
-          shares[id] = double.tryParse(c?.text ?? '0') ?? 0;
-        }
-      }
-
       await SupabaseService.createSplitExpense(
         description: _descController.text.trim(),
-        totalAmount: _totalAmount,
-        personIds: _selectedIds.toList(),
-        shares: shares,
+        split: _split,
       );
 
       if (mounted) {
         Navigator.pop(context, true);
       }
+    } on FormatException catch (error) {
+      if (mounted) _showSnack(error.message);
     } catch (e) {
       if (mounted) _showSnack('Error: $e');
     } finally {
@@ -115,6 +97,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final split = _split;
     return Scaffold(
       appBar: AppBar(title: const Text('Split Expense')),
       body: _loadingPeople
@@ -282,9 +265,9 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                                   ),
                                 ),
                               ),
-                              if (selected && _equalSplit && _totalAmount > 0)
+                              if (selected && _equalSplit && split.totalPaise > 0)
                                 Text(
-                                  '₹${_perPersonAmount.toStringAsFixed(2)}',
+                                  formatPaise(split.sharesInPaise[person.id]!),
                                   style: GoogleFonts.inter(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
@@ -299,6 +282,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                                       person.id,
                                       () => TextEditingController(),
                                     ),
+                                    onChanged: (_) => setState(() {}),
                                     keyboardType:
                                         const TextInputType.numberWithOptions(
                                             decimal: true),
@@ -335,7 +319,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                     );
                   }),
 
-                if (_selectedIds.isNotEmpty && _equalSplit) ...[
+                if (_selectedIds.length >= 2 && split.totalPaise > 0) ...[
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(14),
@@ -350,12 +334,16 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                         const Icon(Icons.info_outline,
                             size: 18, color: AppTheme.accent),
                         const SizedBox(width: 8),
-                        Text(
-                          '${_selectedIds.length} people × ₹${_perPersonAmount.toStringAsFixed(2)} each',
-                          style: GoogleFonts.inter(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: AppTheme.accent,
+                        Expanded(
+                          child: Text(
+                            _equalSplit
+                                ? '${formatPaise(split.totalPaise)} split between ${_selectedIds.length} people'
+                                : 'Assigned ${formatPaise(split.allocatedPaise)} of ${formatPaise(split.totalPaise)}',
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: AppTheme.accent,
+                            ),
                           ),
                         ),
                       ],
