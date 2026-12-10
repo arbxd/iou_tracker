@@ -291,7 +291,7 @@ class _PeopleListScreenState extends State<PeopleListScreen> {
                                                 CrossAxisAlignment.end,
                                             children: [
                                               Text(
-                                                '${balance > 0 ? '+' : ''}₹${balance.abs().toStringAsFixed(0)}',
+                                                '${balance > 0 ? '+' : '-'}₹${balance.abs().toStringAsFixed(0)}',
                                                 style: GoogleFonts.inter(
                                                   fontSize: 16,
                                                   fontWeight:
