@@ -231,7 +231,8 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<Person>(
-                      value: _selectedPerson,
+                      key: ValueKey(_selectedPerson?.id),
+                      initialValue: _selectedPerson,
                       decoration: const InputDecoration(
                         hintText: 'Select person',
                       ),
@@ -250,7 +251,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                     onPressed: _quickAddPerson,
                     icon: const Icon(Icons.person_add_rounded, size: 20),
                     style: IconButton.styleFrom(
-                      backgroundColor: AppTheme.primary.withOpacity(0.1),
+                      backgroundColor: AppTheme.primary.withValues(alpha: 0.1),
                       foregroundColor: AppTheme.primary,
                     ),
                   ),
@@ -323,11 +324,11 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                   ),
                   backgroundColor: isSelected
                       ? AppTheme.primary
-                      : AppTheme.primary.withOpacity(0.06),
+                      : AppTheme.primary.withValues(alpha: 0.06),
                   side: BorderSide(
                     color: isSelected
                         ? AppTheme.primary
-                        : AppTheme.primary.withOpacity(0.15),
+                        : AppTheme.primary.withValues(alpha: 0.15),
                   ),
                   onPressed: () {
                     setState(() {

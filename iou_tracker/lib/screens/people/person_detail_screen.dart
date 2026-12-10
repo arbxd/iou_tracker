@@ -132,7 +132,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen>
                     color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(20),
                     border:
-                        Border.all(color: Colors.grey.withOpacity(0.15)),
+                        Border.all(color: Colors.grey.withValues(alpha: 0.15)),
                   ),
                   child: Row(
                     children: [
@@ -269,7 +269,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen>
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.withOpacity(0.12)),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.12)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -315,8 +315,8 @@ class _PersonDetailScreenState extends State<PersonDetailScreen>
                       height: 80 * ratio,
                       decoration: BoxDecoration(
                         color: isPositive
-                            ? AppTheme.owedGreen.withOpacity(0.7)
-                            : AppTheme.oweRed.withOpacity(0.7),
+                            ? AppTheme.owedGreen.withValues(alpha: 0.7)
+                            : AppTheme.oweRed.withValues(alpha: 0.7),
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),

@@ -131,7 +131,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           Icon(
                             Icons.receipt_long_outlined,
                             size: 56,
-                            color: Colors.grey.withOpacity(0.4),
+                            color: Colors.grey.withValues(alpha: 0.4),
                           ),
                           const SizedBox(height: 12),
                           Text(
@@ -147,7 +147,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             'Add a person and start tracking',
                             style: GoogleFonts.inter(
                               fontSize: 14,
-                              color: Colors.grey.withOpacity(0.7),
+                              color: Colors.grey.withValues(alpha: 0.7),
                             ),
                           ),
                         ],
@@ -224,9 +224,9 @@ class _QuickAction extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
+          color: color.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withOpacity(0.2)),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

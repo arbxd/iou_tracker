@@ -16,9 +16,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String get _userEmail =>
       SupabaseService.currentUser?.email ?? 'Not signed in';
 
-  String get _userId =>
-      SupabaseService.currentUser?.id ?? '';
-
   String get _joinDate {
     final created = SupabaseService.currentUser?.createdAt;
     if (created == null) return '';
@@ -94,8 +91,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
@@ -110,7 +105,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 end: Alignment.bottomRight,
                 colors: [
                   AppTheme.primary,
-                  AppTheme.primary.withOpacity(0.8),
+                  AppTheme.primary.withValues(alpha: 0.8),
                 ],
               ),
               borderRadius: BorderRadius.circular(20),
@@ -124,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       width: 48,
                       height: 48,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: const Icon(Icons.person_rounded,
@@ -148,7 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             _userEmail,
                             style: GoogleFonts.inter(
                               fontSize: 13,
-                              color: Colors.white.withOpacity(0.8),
+                              color: Colors.white.withValues(alpha: 0.8),
                             ),
                           ),
                         ],
@@ -162,14 +157,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.15),
+                      color: Colors.white.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
                       'Member since $_joinDate',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: Colors.white.withOpacity(0.9),
+                        color: Colors.white.withValues(alpha: 0.9),
                       ),
                     ),
                   ),
@@ -205,7 +200,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: AppTheme.owedGreen.withOpacity(0.1),
+                color: AppTheme.owedGreen.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
@@ -277,7 +272,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: AppTheme.primary.withOpacity(0.08),
+            color: AppTheme.primary.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(icon, color: AppTheme.primary, size: 20),
