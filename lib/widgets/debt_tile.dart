@@ -25,7 +25,7 @@ class DebtTile extends StatelessWidget {
     final isLent = debt.type == DebtType.lent;
     final color = isLent ? AppTheme.owedGreen : AppTheme.oweRed;
     final isPaid = debt.status == DebtStatus.paid;
-    final dateStr = DateFormat('d MMM yyyy').format(debt.createdAt);
+    final dateStr = DateFormat('d MMM yyyy, h:mm a').format(debt.createdAt);
 
     return InkWell(
       onTap: onTap,

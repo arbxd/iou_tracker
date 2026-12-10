@@ -65,4 +65,12 @@ class Person {
     }
     return name.substring(0, name.length >= 2 ? 2 : 1).toUpperCase();
   }
+
+  /// Two Person objects are the same person if they share an id, even when
+  /// loaded separately (e.g. preselected in a dropdown vs. fetched list).
+  @override
+  bool operator ==(Object other) => other is Person && other.id == id;
+
+  @override
+  int get hashCode => id.hashCode;
 }

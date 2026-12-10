@@ -338,7 +338,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                         children: [
                           _InfoChip(
                             icon: Icons.calendar_today_outlined,
-                            label: DateFormat('d MMM yyyy')
+                            label: DateFormat('d MMM yyyy, h:mm a')
                                 .format(_debt.createdAt),
                           ),
                           if (_debt.dueDate != null) ...[

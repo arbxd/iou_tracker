@@ -23,6 +23,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
   Person? _selectedPerson;
   DebtType _type = DebtType.lent;
   DateTime? _dueDate;
+  DateTime? _when; // null = use current date & time on save
   bool _isLoading = false;
   List<Person> _people = [];
   bool _loadingPeople = true;
@@ -61,6 +62,28 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
     if (date != null) setState(() => _dueDate = date);
   }
 
+  Future<void> _pickWhen() async {
+    final now = DateTime.now();
+    final initial = _when ?? now;
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2000),
+      lastDate: now,
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (!mounted) return;
+    // Skipping the time picker keeps the date with the current time of day.
+    final t = time ?? TimeOfDay.fromDateTime(now);
+    setState(() {
+      _when = DateTime(date.year, date.month, date.day, t.hour, t.minute);
+    });
+  }
+
   Future<void> _submit() async {
     final amount = double.tryParse(_amountController.text.trim());
     if (_selectedPerson == null) {
@@ -83,6 +106,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
             ? null
             : _descController.text.trim(),
         dueDate: _dueDate,
+        createdAt: _when ?? DateTime.now(),
       );
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
@@ -340,6 +364,45 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                   },
                 );
               }).toList(),
+            ),
+            const SizedBox(height: 20),
+
+            // When it happened
+            Text(
+              'When (optional)',
+              style:
+                  GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 8),
+            InkWell(
+              onTap: _pickWhen,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).inputDecorationTheme.fillColor,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.access_time_rounded, size: 20),
+                    const SizedBox(width: 12),
+                    Text(
+                      _when != null
+                          ? DateFormat('d MMM yyyy, h:mm a').format(_when!)
+                          : 'Now',
+                      style: GoogleFonts.inter(fontSize: 15),
+                    ),
+                    const Spacer(),
+                    if (_when != null)
+                      GestureDetector(
+                        onTap: () => setState(() => _when = null),
+                        child: const Icon(Icons.clear, size: 18,
+                            color: Colors.grey),
+                      ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 20),
 

@@ -100,6 +100,7 @@ class SupabaseService {
     String? description,
     DateTime? dueDate,
     String? splitGroupId,
+    DateTime? createdAt,
   }) async {
     final debt = {
       'id': _uuid.v4(),
@@ -110,7 +111,7 @@ class SupabaseService {
       'description': description,
       'type': type == DebtType.lent ? 'lent' : 'borrowed',
       'status': 'pending',
-      'created_at': DateTime.now().toIso8601String(),
+      'created_at': (createdAt ?? DateTime.now()).toIso8601String(),
       'due_date': dueDate?.toIso8601String(),
       'split_group_id': splitGroupId,
     };
