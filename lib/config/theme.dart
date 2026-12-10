@@ -56,7 +56,7 @@ class AppTheme {
         color: _textPrimaryLight,
       ),
     ),
-    cardTheme: CardTheme(
+    cardTheme: CardThemeData(
       color: _cardLight,
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -146,7 +146,7 @@ class AppTheme {
         color: _textPrimaryDark,
       ),
     ),
-    cardTheme: CardTheme(
+    cardTheme: CardThemeData(
       color: _cardDark,
       elevation: 0,
       shape: RoundedRectangleBorder(
