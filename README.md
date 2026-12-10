@@ -16,6 +16,7 @@ built with Flutter and backed by Supabase.
 [![Download APK](https://img.shields.io/badge/Download-Android_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/arbxd/iou_tracker/releases/latest)
 
 [Features](#-features) •
+[Screenshots](#-screenshots) •
 [Download](#-download) •
 [Tech stack](#-tech-stack) •
 [Getting started](#-getting-started) •
@@ -38,6 +39,37 @@ built with Flutter and backed by Supabase.
 | ☁️ | **Cloud sync** | Everything lives in Supabase, so it's on every device you sign in on |
 | 🔐 | **Accounts** | Email & password sign-up, with Row Level Security keeping your data yours |
 | 🌗 | **Light & dark mode** | Looks good either way |
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <th>Dashboard</th>
+    <th>People</th>
+    <th>Person details</th>
+    <th>Split a bill</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/dashboard-light.png" width="200" alt="Dashboard showing net balance and recent activity"></td>
+    <td><img src="docs/screenshots/people-light.png" width="200" alt="People list with each person's balance"></td>
+    <td><img src="docs/screenshots/person-light.png" width="200" alt="Person details with balance history chart"></td>
+    <td><img src="docs/screenshots/split-light.png" width="200" alt="Splitting a bill equally between three people"></td>
+  </tr>
+  <tr>
+    <th>Dark mode</th>
+    <th>Person details</th>
+    <th>Add a debt</th>
+    <th>Split a bill</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/dashboard-dark.png" width="200" alt="Dashboard in dark mode"></td>
+    <td><img src="docs/screenshots/person-dark.png" width="200" alt="Person details in dark mode"></td>
+    <td><img src="docs/screenshots/add-debt-dark.png" width="200" alt="Add debt form in dark mode"></td>
+    <td><img src="docs/screenshots/split-dark.png" width="200" alt="Split expense in dark mode"></td>
+  </tr>
+</table>
+
+<sub>All names and amounts are demo data.</sub>
 
 ## 🎨 Design
 
