@@ -1,124 +1,181 @@
-# IOU Tracker
+<div align="center">
 
-A modern debt tracking and expense splitting app built with Flutter and Supabase.
+# 💸 IOU Tracker
 
-## Features
+**Keep track of who owes who — without the awkward conversations.**
 
-- **Debt Tracking** — Record money you've lent or borrowed with descriptions and due dates
-- **Expense Splitting** — Split bills among multiple people with equal or custom amounts
-- **Cloud Sync** — All data synced to the cloud via Supabase (access from any device)
-- **Dashboard** — See your net balance, who owes you, and what you owe at a glance
-- **People Management** — Manage contacts with auto-calculated net balances
-- **Payment Recording** — Track partial and full payments against debts
-- **Authentication** — Email/password sign-up and sign-in
+A clean, modern app for tracking debts and splitting expenses with friends,<br>
+built with Flutter and backed by Supabase.
 
-## Screenshots
+![Flutter](https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)
+![Material 3](https://img.shields.io/badge/Material_3-6C5CE7?style=for-the-badge&logo=materialdesign&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
 
-The app uses a clean Material 3 design with:
-- Purple (#6C5CE7) primary color
-- Green (#00B894) for money owed to you
-- Red (#FF6B6B) for money you owe
-- Light and dark theme support
+[Features](#-features) •
+[Tech stack](#-tech-stack) •
+[Getting started](#-getting-started) •
+[Project structure](#-project-structure) •
+[Database](#-database)
 
-## Tech Stack
+</div>
 
-- **Frontend**: Flutter (Dart)
-- **Backend**: Supabase (PostgreSQL + Auth + Realtime)
-- **State**: StatefulWidget with setState (simple, no external state management)
-- **Routing**: Basic Navigator (push/pop)
-- **Font**: Inter via Google Fonts
+---
 
-## Setup Instructions
+## ✨ Features
 
-### 1. Prerequisites
+| | Feature | What it does |
+|:-:|---|---|
+| 💰 | **Debt tracking** | Record money you lent or borrowed, with a note, an optional date & time, and an optional due date |
+| 🍕 | **Expense splitting** | Split a bill between friends equally or with custom amounts, accurate to the paisa |
+| 📊 | **Dashboard** | Your net balance, who owes you, and who you owe, at a glance |
+| 👥 | **People** | Every contact gets an auto-calculated balance and a balance-history chart |
+| ✅ | **Payments** | Log partial or full repayments against any debt |
+| ☁️ | **Cloud sync** | Everything lives in Supabase, so it's on every device you sign in on |
+| 🔐 | **Accounts** | Email & password sign-up, with Row Level Security keeping your data yours |
+| 🌗 | **Light & dark mode** | Looks good either way |
 
-- Flutter SDK (3.x or later): https://docs.flutter.dev/get-started/install
-- A Supabase account (free tier works): https://supabase.com
+## 🎨 Design
 
-### 2. Create Supabase Project
+Clean Material 3 with the [Inter](https://fonts.google.com/specimen/Inter) typeface and a small, meaningful palette:
 
-1. Go to https://supabase.com and create a new project
-2. Once created, go to **SQL Editor** in the sidebar
-3. Copy the contents of `supabase/migrations/001_initial.sql` and run it — this creates all tables, indexes, RLS policies, and enables realtime
+| Colour | Hex | Used for |
+|:-:|:-:|---|
+| ![](https://img.shields.io/badge/-%20%20%20%20%20-6C5CE7?style=flat-square) | `#6C5CE7` | Primary / accents |
+| ![](https://img.shields.io/badge/-%20%20%20%20%20-00B894?style=flat-square) | `#00B894` | Money owed **to you** |
+| ![](https://img.shields.io/badge/-%20%20%20%20%20-FF6B6B?style=flat-square) | `#FF6B6B` | Money **you owe** |
 
-### 3. Configure the App
+## 🛠 Tech stack
 
-1. In your Supabase dashboard, go to **Settings → API**
-2. Copy the **Project URL** and **anon/public** key
-3. Open `lib/config/supabase_config.dart` and replace the placeholder values:
+| Layer | Choice |
+|---|---|
+| **Frontend** | Flutter (Dart) |
+| **Backend** | Supabase: PostgreSQL, Auth, Realtime |
+| **State** | `StatefulWidget` + `setState`, simple on purpose |
+| **Navigation** | Plain `Navigator` push/pop |
+| **Charts & fonts** | Custom balance chart · Inter via `google_fonts` |
+
+## 🚀 Getting started
+
+### 1️⃣ Prerequisites
+
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) (Dart 3.2 or later)
+- A free [Supabase](https://supabase.com) account
+
+### 2️⃣ Set up Supabase
+
+1. Create a new project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor** in the sidebar.
+3. Paste in [`supabase/migrations/001_initial.sql`](supabase/migrations/001_initial.sql) and run it.
+   This creates the tables, indexes, RLS policies and realtime setup.
+
+### 3️⃣ Add your credentials
+
+In the Supabase dashboard, go to **Settings → API** and copy the **Project URL** and the **anon / public** key.
+Then copy the example config and fill it in:
+
+```bash
+cp lib/config/supabase_config.example.dart lib/config/supabase_config.dart
+```
 
 ```dart
 class SupabaseConfig {
-  static const String url = 'https://YOUR_PROJECT.supabase.co';
+  static const String url = 'https://YOUR_PROJECT_ID.supabase.co';
   static const String anonKey = 'YOUR_ANON_KEY';
 }
 ```
 
-### 4. Install Dependencies & Run
+> [!NOTE]
+> `supabase_config.dart` is git-ignored, so your keys never get committed.
+
+### 4️⃣ Run it
 
 ```bash
-cd iou_tracker
 flutter pub get
-flutter run
+flutter run            # pick a device
+flutter run -d chrome  # or run it in the browser
 ```
 
-## Project Structure
+> [!TIP]
+> Building for Windows desktop needs **Developer Mode** turned on
+> (`start ms-settings:developers`), because Flutter plugins use symlinks.
 
+### 🧪 Tests
+
+```bash
+flutter test
 ```
+
+## 📁 Project structure
+
+<details>
+<summary><b>Click to expand</b></summary>
+
+```text
 lib/
-├── config/
-│   ├── theme.dart              # App theme (colors, text styles)
-│   └── supabase_config.dart    # Supabase credentials
-├── models/
-│   ├── person.dart             # Person model
-│   ├── debt.dart               # Debt model (lent/borrowed)
-│   └── payment.dart            # Payment model
-├── services/
-│   └── supabase_service.dart   # All Supabase API calls
-├── widgets/
-│   ├── person_avatar.dart      # Reusable avatar widget
-│   ├── balance_card.dart       # Dashboard balance summary
-│   └── debt_tile.dart          # Debt list item
-├── screens/
-│   ├── auth/
-│   │   └── login_screen.dart   # Sign in / Sign up
-│   ├── dashboard/
-│   │   ├── home_shell.dart     # Bottom navigation shell
-│   │   └── dashboard_screen.dart
-│   ├── people/
-│   │   ├── people_list_screen.dart
-│   │   └── person_detail_screen.dart
-│   ├── debts/
-│   │   ├── add_debt_screen.dart
-│   │   ├── debt_detail_screen.dart
-│   │   └── split_expense_screen.dart
-│   └── settings/
-│       └── settings_screen.dart
 ├── main.dart
-└── app.dart
+├── app.dart
+├── config/
+│   ├── theme.dart                    # Colours, text styles, light/dark themes
+│   ├── supabase_config.dart          # Your credentials (git-ignored)
+│   └── supabase_config.example.dart  # Template for the above
+├── models/
+│   ├── person.dart                   # A contact
+│   ├── debt.dart                     # A debt (lent / borrowed)
+│   ├── payment.dart                  # A repayment
+│   └── expense_split.dart            # Split maths, done in paise
+├── services/
+│   └── supabase_service.dart         # Every Supabase call lives here
+├── widgets/
+│   ├── person_avatar.dart
+│   ├── balance_card.dart
+│   └── debt_tile.dart
+└── screens/
+    ├── auth/        login_screen.dart
+    ├── dashboard/   home_shell.dart · dashboard_screen.dart
+    ├── people/      people_list_screen.dart · person_detail_screen.dart
+    ├── debts/       add_debt_screen.dart · debt_detail_screen.dart · split_expense_screen.dart
+    └── settings/    settings_screen.dart
 
-supabase/
-└── migrations/
-    └── 001_initial.sql         # Database schema
+supabase/migrations/001_initial.sql   # Database schema
+test/                                 # Unit tests
 ```
 
-## Database Schema
+</details>
 
-- **people** — Contacts (name, phone, avatar color)
-- **debts** — Individual debts (amount, type, status, due date, split group)
-- **payments** — Payment records against debts
+## 🗄 Database
 
-All tables use Row Level Security (RLS) so each user can only access their own data.
+| Table | Holds |
+|---|---|
+| `people` | Your contacts: name, phone, avatar colour |
+| `debts` | Each debt: amount, type, status, due date, split group |
+| `payments` | Repayments recorded against debts |
 
-## Currency
+🔒 Every table uses **Row Level Security**, so each user can only ever see their own data.
 
-The app defaults to INR (₹). To change, update the currency symbol in:
-- `add_debt_screen.dart` (amount field prefix)
-- `split_expense_screen.dart` (amount display)
-- `balance_card.dart` (balance display)
-- `debt_tile.dart` (amount display)
-- `debt_detail_screen.dart` (amount display)
+## 💱 Currency
 
-## License
+The app uses **Indian Rupees (₹)** by default.
 
-MIT
+<details>
+<summary>Want a different currency?</summary>
+
+Update the symbol in:
+
+- `lib/screens/debts/add_debt_screen.dart`: amount field prefix
+- `lib/screens/debts/split_expense_screen.dart` and `lib/models/expense_split.dart`: split amounts
+- `lib/widgets/balance_card.dart`: balance display
+- `lib/widgets/debt_tile.dart`: list amounts
+- `lib/screens/debts/debt_detail_screen.dart`: detail amounts
+
+</details>
+
+## 📄 License
+
+Released under the [MIT License](https://opensource.org/licenses/MIT).
+
+<div align="center">
+<br>
+<sub>Made with 💜 and Flutter</sub>
+</div>
