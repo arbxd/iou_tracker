@@ -13,7 +13,10 @@ built with Flutter and backed by Supabase.
 ![Material 3](https://img.shields.io/badge/Material_3-6C5CE7?style=for-the-badge&logo=materialdesign&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
 
+[![Download APK](https://img.shields.io/badge/Download-Android_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/arbxd/iou_tracker/releases/latest)
+
 [Features](#-features) •
+[Download](#-download) •
 [Tech stack](#-tech-stack) •
 [Getting started](#-getting-started) •
 [Project structure](#-project-structure) •
@@ -45,6 +48,18 @@ Clean Material 3 with the [Inter](https://fonts.google.com/specimen/Inter) typef
 | ![](https://img.shields.io/badge/-%20%20%20%20%20-6C5CE7?style=flat-square) | `#6C5CE7` | Primary / accents |
 | ![](https://img.shields.io/badge/-%20%20%20%20%20-00B894?style=flat-square) | `#00B894` | Money owed **to you** |
 | ![](https://img.shields.io/badge/-%20%20%20%20%20-FF6B6B?style=flat-square) | `#FF6B6B` | Money **you owe** |
+
+## 📲 Download
+
+Grab the latest Android build from the **[Releases page](https://github.com/arbxd/iou_tracker/releases/latest)**:
+
+| File | Size | For |
+|---|:-:|---|
+| `iou_tracker-vX.Y.Z-arm64-v8a.apk` | ~18 MB | **Most phones**: pick this one |
+| `iou_tracker-vX.Y.Z-armeabi-v7a.apk` | ~16 MB | Older 32-bit phones |
+| `iou_tracker-vX.Y.Z.apk` | ~53 MB | Universal, works on any phone |
+
+Open the APK on your phone, allow **Install unknown apps** when Android asks, then sign in.
 
 ## 🛠 Tech stack
 
