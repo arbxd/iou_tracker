@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
 import '../../models/person.dart';
@@ -112,7 +112,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen>
                 );
                 if (confirm == true && mounted) {
                   await SupabaseService.deletePerson(widget.person.id);
-                  if (mounted) Navigator.pop(context);
+                  if (context.mounted) Navigator.pop(context);
                 }
               }
             },

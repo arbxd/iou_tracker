@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -223,7 +223,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                   );
                   if (confirm == true && mounted) {
                     await SupabaseService.deleteDebt(_debt.id);
-                    if (mounted) Navigator.pop(context);
+                    if (context.mounted) Navigator.pop(context);
                   }
                 }
               },

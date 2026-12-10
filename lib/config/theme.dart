@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
@@ -28,7 +28,7 @@ class AppTheme {
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
-    colorScheme: ColorScheme.light(
+    colorScheme: const ColorScheme.light(
       primary: primary,
       secondary: accent,
       surface: _surfaceLight,
@@ -104,7 +104,7 @@ class AppTheme {
         borderRadius: BorderRadius.all(Radius.circular(16)),
       ),
     ),
-    bottomNavigationBarTheme: BottomNavigationBarThemeData(
+    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
       backgroundColor: _cardLight,
       selectedItemColor: primary,
       unselectedItemColor: _textSecondaryLight,
@@ -120,7 +120,7 @@ class AppTheme {
   static ThemeData darkTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
-    colorScheme: ColorScheme.dark(
+    colorScheme: const ColorScheme.dark(
       primary: primaryLight,
       secondary: accent,
       surface: _surfaceDark,
@@ -196,7 +196,7 @@ class AppTheme {
         borderRadius: BorderRadius.all(Radius.circular(16)),
       ),
     ),
-    bottomNavigationBarTheme: BottomNavigationBarThemeData(
+    bottomNavigationBarTheme: const BottomNavigationBarThemeData(
       backgroundColor: _cardDark,
       selectedItemColor: primaryLight,
       unselectedItemColor: _textSecondaryDark,
