@@ -315,7 +315,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _settingsTile(
             icon: Icons.info_outline_rounded,
             title: 'IOU Tracker',
-            subtitle: 'Version 1.0.0',
+            subtitle: 'Version 1.0.1',
           ),
           _settingsTile(
             icon: Icons.sync_rounded,

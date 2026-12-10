@@ -38,7 +38,8 @@ built with Flutter and backed by Supabase.
 | ✅ | **Payments** | Log partial or full repayments against any debt |
 | ☁️ | **Cloud sync** | Everything lives in Supabase, so it's on every device you sign in on |
 | 🔐 | **Accounts** | Email & password sign-up, with Row Level Security keeping your data yours |
-| 🌗 | **Light & dark mode** | Looks good either way |
+| 🌗 | **Light & dark mode** | Follows your phone, or pick Light or Dark in Settings |
+| 📥 | **Import** | Bring your people and debts over from a *Who Owes Me* backup file |
 
 ## 📸 Screenshots
 
