@@ -1,8 +1,12 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
 import '../../services/supabase_service.dart';
 import '../../services/theme_controller.dart';
+import '../../services/who_owes_me_import.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -13,6 +17,64 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _isLoggingOut = false;
+  bool _isImporting = false;
+
+  void _showMessage(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(text),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ));
+  }
+
+  Future<void> _importWhoOwesMe() async {
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['txt', 'json'],
+    );
+    if (picked == null) return;
+    final bytes = await picked.readAsBytes();
+
+    final ImportPlan plan;
+    try {
+      plan = WhoOwesMeImporter.parse(utf8.decode(bytes, allowMalformed: true));
+    } on ImportFormatException catch (e) {
+      _showMessage(e.message);
+      return;
+    }
+    if (plan.people.isEmpty) {
+      _showMessage('No people found in this backup.');
+      return;
+    }
+    if (!mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => _ImportPreviewDialog(plan: plan),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _isImporting = true);
+    try {
+      final result = await SupabaseService.importPlan(plan);
+      if (result.debtsAdded == 0 && result.peopleCreated == 0) {
+        _showMessage('Nothing new to import: everything in this backup '
+            'was already imported.');
+      } else {
+        final skipped = result.debtsSkipped > 0
+            ? ' (${result.debtsSkipped} already there, skipped)'
+            : '';
+        _showMessage('Imported ${_plural(result.debtsAdded, 'debt')} and '
+            '${_plural(result.peopleCreated, 'new person', 'new people')}'
+            '$skipped.');
+      }
+    } catch (e) {
+      _showMessage('Import failed: $e');
+    } finally {
+      if (mounted) setState(() => _isImporting = false);
+    }
+  }
 
   String get _userEmail =>
       SupabaseService.currentUser?.email ?? 'Not signed in';
@@ -22,8 +84,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (created == null) return '';
     final d = DateTime.parse(created);
     final months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
     return '${months[d.month - 1]} ${d.day}, ${d.year}';
   }
@@ -219,6 +291,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 24),
 
+          // Section: Data
+          _sectionHeader('Data'),
+          const SizedBox(height: 8),
+          _settingsTile(
+            icon: Icons.file_download_outlined,
+            title: 'Import from Who Owes Me',
+            subtitle: 'People and debts from a backup file',
+            onTap: _isImporting ? null : _importWhoOwesMe,
+            trailing: _isImporting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : null,
+          ),
+          const SizedBox(height: 24),
+
           // Section: About
           _sectionHeader('About'),
           const SizedBox(height: 8),
@@ -330,3 +420,99 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 }
+
+class _ImportPreviewDialog extends StatelessWidget {
+  final ImportPlan plan;
+  const _ImportPreviewDialog({required this.plan});
+
+  String _rupees(int paise) {
+    final v = (paise.abs() / 100);
+    final text =
+        v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+    return '${paise > 0 ? '+' : paise < 0 ? '-' : ''}₹$text';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final skipped = plan.skippedCurrencies.entries
+        .map((e) => '${e.value} in ${e.key}')
+        .join(', ');
+    return AlertDialog(
+      title: const Text('Import backup?'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${_plural(plan.people.length, 'person', 'people')}, '
+              '${_plural(plan.debtCount, 'debt')}, '
+              '${_plural(plan.paymentCount, 'payment')}. Balances after import:',
+              style: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
+            ),
+            const SizedBox(height: 12),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final p in plan.people)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(p.name,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(fontSize: 14)),
+                          ),
+                          Text(
+                            p.netPaise == 0 ? 'Settled' : _rupees(p.netPaise),
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: p.netPaise > 0
+                                  ? AppTheme.owedGreen
+                                  : p.netPaise < 0
+                                      ? AppTheme.oweRed
+                                      : Colors.grey,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (skipped.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Skipped (not in ₹): $skipped.',
+                style: GoogleFonts.inter(fontSize: 12, color: AppTheme.oweRed),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Text(
+              'People with the same name are merged. Entries already '
+              'imported are skipped, so it is safe to run this again.',
+              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Import'),
+        ),
+      ],
+    );
+  }
+}
+
+String _plural(int n, String one, [String? many]) =>
+    '$n ${n == 1 ? one : (many ?? '${one}s')}';
