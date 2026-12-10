@@ -2,7 +2,7 @@
 
 # 💸 IOU Tracker
 
-**Keep track of who owes who — without the awkward conversations.**
+**Keep track of who owes who - without the awkward conversations.**
 
 A clean, modern app for tracking debts and splitting expenses with friends,<br>
 built with Flutter and backed by Supabase.
