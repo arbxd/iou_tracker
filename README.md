@@ -11,7 +11,7 @@ built with Flutter and backed by Supabase.
 ![Dart](https://img.shields.io/badge/Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)
 ![Material 3](https://img.shields.io/badge/Material_3-6C5CE7?style=for-the-badge&logo=materialdesign&logoColor=white)
-![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
 
 [Features](#-features) •
 [Tech stack](#-tech-stack) •
@@ -173,7 +173,7 @@ Update the symbol in:
 
 ## 📄 License
 
-Released under the [MIT License](https://opensource.org/licenses/MIT).
+Released under the [MIT License](LICENSE).
 
 <div align="center">
 <br>
