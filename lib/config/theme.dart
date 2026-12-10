@@ -100,7 +100,9 @@ class AppTheme {
       backgroundColor: primary,
       foregroundColor: Colors.white,
       elevation: 4,
-      shape: CircleBorder(),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+      ),
     ),
     bottomNavigationBarTheme: BottomNavigationBarThemeData(
       backgroundColor: _cardLight,
@@ -190,7 +192,9 @@ class AppTheme {
       backgroundColor: primaryLight,
       foregroundColor: Colors.black,
       elevation: 4,
-      shape: CircleBorder(),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+      ),
     ),
     bottomNavigationBarTheme: BottomNavigationBarThemeData(
       backgroundColor: _cardDark,

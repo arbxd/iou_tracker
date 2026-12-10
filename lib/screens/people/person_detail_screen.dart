@@ -205,6 +205,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen>
                   labelColor: AppTheme.primary,
                   unselectedLabelColor: Colors.grey,
                   indicatorColor: AppTheme.primary,
+                  dividerColor: Theme.of(context).dividerTheme.color,
                   tabs: [
                     Tab(text: 'All (${_debts.length})'),
                     Tab(text: 'Active (${_activeDebts.length})'),
@@ -252,11 +253,27 @@ class _PersonDetailScreenState extends State<PersonDetailScreen>
     List<double> balances = [];
     List<String> labels = [];
     double running = 0;
+    String dateKey(DateTime dt) => '${dt.day}/${dt.month}';
+    String timeOf(DateTime dt) =>
+        '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+    final dateCounts = <String, int>{};
+    for (final d in sorted) {
+      final k = dateKey(d.createdAt);
+      dateCounts[k] = (dateCounts[k] ?? 0) + 1;
+    }
+    final allSameDay = dateCounts.length == 1;
     for (final d in sorted) {
       running += d.type == DebtType.lent ? d.amount : -d.amount;
       balances.add(running);
       final dt = d.createdAt;
-      labels.add('${dt.day}/${dt.month}');
+      final date = dateKey(dt);
+      if (allSameDay) {
+        labels.add(timeOf(dt));
+      } else if (dateCounts[date]! > 1) {
+        labels.add('$date ${timeOf(dt)}');
+      } else {
+        labels.add(date);
+      }
     }
 
     if (balances.isEmpty) return const SizedBox.shrink();
