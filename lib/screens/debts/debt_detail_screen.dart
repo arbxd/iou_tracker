@@ -242,7 +242,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                     color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(20),
                     border:
-                        Border.all(color: color.withOpacity(0.2), width: 1.5),
+                        Border.all(color: color.withValues(alpha: 0.2), width: 1.5),
                   ),
                   child: Column(
                     children: [
@@ -266,7 +266,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: color.withOpacity(0.1),
+                          color: color.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -309,7 +309,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                         child: LinearProgressIndicator(
                           value: progress,
                           minHeight: 8,
-                          backgroundColor: Colors.grey.withOpacity(0.15),
+                          backgroundColor: Colors.grey.withValues(alpha: 0.15),
                           valueColor: AlwaysStoppedAnimation(color),
                         ),
                       ),
@@ -390,7 +390,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                           color: Theme.of(context).cardColor,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                              color: Colors.grey.withOpacity(0.15)),
+                              color: Colors.grey.withValues(alpha: 0.15)),
                         ),
                         child: Row(
                           children: [
@@ -398,7 +398,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                               width: 36,
                               height: 36,
                               decoration: BoxDecoration(
-                                color: AppTheme.owedGreen.withOpacity(0.1),
+                                color: AppTheme.owedGreen.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: const Icon(
@@ -462,7 +462,7 @@ class _InfoChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: c.withOpacity(0.08),
+        color: c.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Row(

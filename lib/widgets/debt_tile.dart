@@ -37,8 +37,8 @@ class DebtTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isPaid
-                ? Colors.grey.withOpacity(0.2)
-                : color.withOpacity(0.2),
+                ? Colors.grey.withValues(alpha: 0.2)
+                : color.withValues(alpha: 0.2),
             width: 1,
           ),
         ),
@@ -49,7 +49,7 @@ class DebtTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: (isPaid ? Colors.grey : color).withOpacity(0.1),
+                color: (isPaid ? Colors.grey : color).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
@@ -91,7 +91,7 @@ class DebtTile extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.grey.withOpacity(0.1),
+                            color: Colors.grey.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -108,7 +108,7 @@ class DebtTile extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppTheme.danger.withOpacity(0.1),
+                            color: AppTheme.danger.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
@@ -136,7 +136,7 @@ class DebtTile extends StatelessWidget {
                     dateStr,
                     style: GoogleFonts.inter(
                       fontSize: 11,
-                      color: Colors.grey.withOpacity(0.7),
+                      color: Colors.grey.withValues(alpha: 0.7),
                     ),
                   ),
                 ],

@@ -190,7 +190,7 @@ class _PeopleListScreenState extends State<PeopleListScreen> {
                               Icon(
                                 Icons.people_outline,
                                 size: 56,
-                                color: Colors.grey.withOpacity(0.4),
+                                color: Colors.grey.withValues(alpha: 0.4),
                               ),
                               const SizedBox(height: 12),
                               Text(
@@ -209,7 +209,7 @@ class _PeopleListScreenState extends State<PeopleListScreen> {
                                   'Tap + to add someone',
                                   style: GoogleFonts.inter(
                                     fontSize: 14,
-                                    color: Colors.grey.withOpacity(0.7),
+                                    color: Colors.grey.withValues(alpha: 0.7),
                                   ),
                                 ),
                               ],
@@ -250,7 +250,7 @@ class _PeopleListScreenState extends State<PeopleListScreen> {
                                           BorderRadius.circular(16),
                                       border: Border.all(
                                         color:
-                                            Colors.grey.withOpacity(0.15),
+                                            Colors.grey.withValues(alpha: 0.15),
                                       ),
                                     ),
                                     child: Row(

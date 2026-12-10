@@ -5,7 +5,6 @@ import '../../config/theme.dart';
 import '../../models/person.dart';
 import '../../services/supabase_service.dart';
 import '../../widgets/person_avatar.dart';
-import 'dart:math';
 
 class SplitExpenseScreen extends StatefulWidget {
   const SplitExpenseScreen({super.key});
@@ -189,7 +188,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                           setState(() => _equalSplit = v.first),
                       style: SegmentedButton.styleFrom(
                         selectedBackgroundColor:
-                            AppTheme.primary.withOpacity(0.1),
+                            AppTheme.primary.withValues(alpha: 0.1),
                         selectedForegroundColor: AppTheme.primary,
                       ),
                     ),
@@ -212,7 +211,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                       color: Theme.of(context).cardColor,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                          color: Colors.grey.withOpacity(0.15)),
+                          color: Colors.grey.withValues(alpha: 0.15)),
                     ),
                     child: Column(
                       children: [
@@ -256,13 +255,13 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
                             color: selected
-                                ? AppTheme.primary.withOpacity(0.06)
+                                ? AppTheme.primary.withValues(alpha: 0.06)
                                 : Theme.of(context).cardColor,
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: selected
-                                  ? AppTheme.primary.withOpacity(0.4)
-                                  : Colors.grey.withOpacity(0.15),
+                                  ? AppTheme.primary.withValues(alpha: 0.4)
+                                  : Colors.grey.withValues(alpha: 0.15),
                               width: selected ? 1.5 : 1,
                             ),
                           ),
@@ -326,7 +325,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                                     : Icons.circle_outlined,
                                 color: selected
                                     ? AppTheme.primary
-                                    : Colors.grey.withOpacity(0.4),
+                                    : Colors.grey.withValues(alpha: 0.4),
                                 size: 24,
                               ),
                             ],
@@ -341,10 +340,10 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppTheme.accent.withOpacity(0.06),
+                      color: AppTheme.accent.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                          color: AppTheme.accent.withOpacity(0.2)),
+                          color: AppTheme.accent.withValues(alpha: 0.2)),
                     ),
                     child: Row(
                       children: [
