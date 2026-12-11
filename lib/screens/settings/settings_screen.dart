@@ -215,7 +215,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _settingsTile(
             icon: Icons.info_outline_rounded,
             title: 'IOU Tracker',
-            subtitle: 'Version 1.0.2',
+            subtitle: 'Version 1.0.3',
           ),
           const SizedBox(height: 40),
         ],
