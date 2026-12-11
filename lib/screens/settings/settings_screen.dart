@@ -4,28 +4,20 @@ import '../../config/theme.dart';
 import '../../services/accounts.dart';
 import '../../services/ledger_controller.dart';
 import '../../services/theme_controller.dart';
-import '../../widgets/google_connect.dart';
+import 'backup_actions.dart';
 import 'drive_settings_screen.dart';
 
-class SettingsScreen extends StatefulWidget {
+class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends State<SettingsScreen> {
-  bool _disconnecting = false;
-
-  Future<void> _disconnect() async {
-    final ledger = LedgerScope.read(context);
+  Future<void> _turnOff(BuildContext context, LedgerController ledger) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Disconnect Google?'),
+        title: const Text('Turn off Google backup?'),
         content: Text(
-            'Your ledger stays on this device and your Drive backups are kept. '
-            'Automatic backups stop until you connect again.'
+            'Your data stays on this device and your Drive backups are kept. '
+            'Changes stop backing up until you turn it on again.'
             '${ledger.hasUnbackedChanges ? '\n\nRecent changes are not backed up yet.' : ''}'),
         actions: [
           TextButton(
@@ -35,23 +27,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             style: TextButton.styleFrom(foregroundColor: AppTheme.oweRed),
-            child: const Text('Disconnect'),
+            child: const Text('Turn off'),
           ),
         ],
       ),
     );
-    if (confirmed != true || !mounted) return;
-    setState(() => _disconnecting = true);
-    try {
-      await accounts.disconnectGoogle();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Could not disconnect: $e')));
-      }
-    } finally {
-      if (mounted) setState(() => _disconnecting = false);
-    }
+    if (confirmed == true) await accounts.disconnectGoogle();
   }
 
   @override
@@ -63,12 +44,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _build(BuildContext context, LedgerController ledger) {
     final google = accounts.google;
+    final status = google == null
+        ? 'Saved on this device'
+        : ledger.backupNeedsTap
+            ? 'Backups paused · tap Resume below'
+            : ledger.backupMessage != null
+                ? 'Backup needs attention'
+                : ledger.hasUnbackedChanges
+                    ? 'Backing up to Google Drive…'
+                    : 'Backed up to Google Drive';
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          // Storage card
+          // Status card
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -104,9 +94,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        google != null
-                            ? 'Backed up with Google'
-                            : 'Saved on this device',
+                        status,
                         style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
@@ -115,8 +103,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        google?.email ??
-                            'No account · data stays on this device',
+                        google?.email ?? 'No account needed',
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           color: Colors.white.withValues(alpha: 0.8),
@@ -164,49 +151,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
 
           // Section: Backup
-          _sectionHeader('Backup & sync'),
+          _sectionHeader('Backup'),
           const SizedBox(height: 8),
           if (google != null) ...[
+            if (ledger.backupNeedsTap)
+              _settingsTile(
+                icon: Icons.cloud_sync_outlined,
+                title: 'Resume Google Drive backup',
+                subtitle: 'Google needs you to confirm once more',
+                onTap: () => BackupActions.resumeGoogle(context),
+              ),
             _settingsTile(
                 icon: Icons.cloud_outlined,
                 title: 'Google Drive',
-                subtitle: ledger.backupMessage ??
-                    (ledger.hasUnbackedChanges
-                        ? 'Saved on this device · back up or restore'
-                        : 'Backed up · restore or manage copies'),
+                subtitle: ledger.backupNeedsTap
+                    ? 'Restore or manage backups'
+                    : ledger.backupMessage ??
+                        'Automatic · restore or manage backups',
                 onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
                         builder: (_) => const DriveSettingsScreen()))),
             _settingsTile(
-              icon: Icons.link_off_rounded,
-              title: 'Disconnect Google',
+              icon: Icons.cloud_off_outlined,
+              title: 'Turn off Google backup',
               subtitle: 'Keep using the data on this device',
-              onTap: _disconnecting ? null : _disconnect,
+              onTap: () => _turnOff(context, ledger),
             ),
           ] else if (Accounts.supportsGoogle)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    accounts.wantsGoogle
-                        ? 'Sign in again to resume Google Drive backups.'
-                        : 'Connect Google to back up to a private folder in your Drive and restore on another device.',
-                    style: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 12),
-                  Center(child: GoogleConnect(accounts: accounts)),
-                ],
-              ),
-            )
-          else
             _settingsTile(
-              icon: Icons.cloud_off_outlined,
-              title: 'Google Drive backup',
-              subtitle: 'Not available in this build',
+              icon: Icons.cloud_upload_outlined,
+              title: 'Back up to Google Drive',
+              subtitle: 'Automatic, after every change. Restore on any device',
+              onTap: () => BackupActions.turnOnGoogle(context),
             ),
+          _settingsTile(
+            icon: Icons.file_upload_outlined,
+            title: 'Export backup file',
+            subtitle: 'Save a .txt file, optionally with a password',
+            onTap: () => BackupActions.export(context),
+          ),
+          _settingsTile(
+            icon: Icons.file_download_outlined,
+            title: 'Import backup file',
+            subtitle: 'An IOU Tracker or Who Owes Me backup',
+            onTap: () => BackupActions.import(context),
+          ),
           const SizedBox(height: 24),
 
           // Section: About
@@ -215,7 +205,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _settingsTile(
             icon: Icons.info_outline_rounded,
             title: 'IOU Tracker',
-            subtitle: 'Version 1.0.3',
+            subtitle: 'Version 1.0.4',
           ),
           const SizedBox(height: 40),
         ],
