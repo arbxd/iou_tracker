@@ -205,7 +205,7 @@ class SettingsScreen extends StatelessWidget {
           _settingsTile(
             icon: Icons.info_outline_rounded,
             title: 'IOU Tracker',
-            subtitle: 'Version 1.0.4',
+            subtitle: 'Version 1.0.5',
           ),
           const SizedBox(height: 40),
         ],
