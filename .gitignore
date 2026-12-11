@@ -34,6 +34,9 @@ ios/Runner.xcworkspace/xcuserdata/
 # Secrets — keep API keys out of git
 lib/config/supabase_config.dart
 
+# Local Google OAuth build configuration
+/oauth.local.json
+
 # Misc
 *.log
 .DS_Store

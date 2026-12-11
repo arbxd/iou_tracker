@@ -1,401 +1,173 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../config/theme.dart';
-import '../../models/person.dart';
-import '../../models/debt.dart';
-import '../../services/supabase_service.dart';
-import '../../widgets/person_avatar.dart';
-import '../../widgets/debt_tile.dart';
-import '../debts/add_debt_screen.dart';
-import '../debts/debt_detail_screen.dart';
 import 'dart:math';
+import 'package:material_ui/material_ui.dart';
+import 'package:intl/intl.dart';
+import '../../config/theme.dart';
+import '../../models/expense_split.dart';
+import '../../models/ledger.dart';
+import '../../models/person.dart';
+import '../../services/ledger_controller.dart';
+import '../../widgets/debt_tile.dart';
+import '../../widgets/person_avatar.dart';
+import '../debts/add_debt_screen.dart';
 
-class PersonDetailScreen extends StatefulWidget {
+class PersonDetailScreen extends StatelessWidget {
+  const PersonDetailScreen({super.key, required this.person});
   final Person person;
 
-  const PersonDetailScreen({super.key, required this.person});
-
-  @override
-  State<PersonDetailScreen> createState() => _PersonDetailScreenState();
-}
-
-class _PersonDetailScreenState extends State<PersonDetailScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-  List<Debt> _debts = [];
-  bool _isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    _loadDebts();
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _loadDebts() async {
+  Future<void> _delete(BuildContext context) async {
+    final ledger = LedgerScope.read(context);
+    final version = ledger.snapshot!.version;
+    final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+                title: const Text('Delete person?'),
+                content: Text(
+                    'Delete ${person.name} and their entire transaction history?'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx, false),
+                      child: const Text('Cancel')),
+                  TextButton(
+                      onPressed: () => Navigator.pop(ctx, true),
+                      child: const Text('Delete'))
+                ]));
+    if (ok != true || !context.mounted) return;
     try {
-      final debts =
-          await SupabaseService.getDebts(personId: widget.person.id);
-      if (mounted) {
-        setState(() {
-          _debts = debts;
-          _isLoading = false;
-        });
-      }
+      await ledger.change((book) {
+        book.entries.removeWhere((_, entry) => entry.personId == person.id);
+        book.people.remove(person.id);
+      }, expected: version);
+      if (context.mounted) Navigator.pop(context);
     } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+      }
     }
-  }
-
-  List<Debt> get _activeDebts =>
-      _debts.where((d) => d.status != DebtStatus.paid).toList();
-  List<Debt> get _paidDebts =>
-      _debts.where((d) => d.status == DebtStatus.paid).toList();
-
-  double get _netBalance {
-    double balance = 0;
-    for (final d in _activeDebts) {
-      balance += d.type == DebtType.lent ? d.remaining : -d.remaining;
-    }
-    return balance;
   }
 
   @override
   Widget build(BuildContext context) {
-    final balance = _netBalance;
-
+    final ledger = LedgerScope.of(context);
+    if (!ledger.book.people.containsKey(person.id)) {
+      return Scaffold(
+          appBar: AppBar(), body: const Center(child: Text('Person removed')));
+    }
+    final history = ledger.book.history(person.id);
+    final balance = ledger.book.balances[person.id] ?? 0;
+    void add({bool repayment = false, bool settle = false}) => Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => AddDebtScreen(
+                preselectedPerson: person,
+                repayment: repayment,
+                settle: settle)));
     return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.person.name),
-        actions: [
+        appBar: AppBar(title: Text(person.name), actions: [
           PopupMenuButton(
-            itemBuilder: (_) => [
-              const PopupMenuItem(
-                value: 'delete',
-                child: Row(
-                  children: [
-                    Icon(Icons.delete_outline, color: Colors.red, size: 20),
-                    SizedBox(width: 8),
-                    Text('Delete person',
-                        style: TextStyle(color: Colors.red)),
+              itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'delete', child: Text('Delete person'))
                   ],
-                ),
-              ),
-            ],
-            onSelected: (value) async {
-              if (value == 'delete') {
-                final confirm = await showDialog<bool>(
-                  context: context,
-                  builder: (ctx) => AlertDialog(
-                    title: const Text('Delete person?'),
-                    content: Text(
-                        'This will delete ${widget.person.name} and all their debts.'),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx, false),
-                        child: const Text('Cancel'),
-                      ),
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx, true),
-                        style: TextButton.styleFrom(
-                            foregroundColor: Colors.red),
-                        child: const Text('Delete'),
-                      ),
-                    ],
-                  ),
-                );
-                if (confirm == true && mounted) {
-                  await SupabaseService.deletePerson(widget.person.id);
-                  if (context.mounted) Navigator.pop(context);
-                }
-              }
-            },
-          ),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                // Person header with balance
-                Container(
-                  margin:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
-                    borderRadius: BorderRadius.circular(20),
-                    border:
-                        Border.all(color: Colors.grey.withValues(alpha: 0.15)),
-                  ),
+              onSelected: (_) => _delete(context)),
+        ]),
+        floatingActionButton: FloatingActionButton.extended(
+            heroTag: 'add_debt_person',
+            onPressed: add,
+            icon: const Icon(Icons.add),
+            label: const Text('Add Debt')),
+        body: RefreshIndicator(
+            onRefresh: ledger.refresh,
+            child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
+                itemCount: history.length + 1,
+                itemBuilder: (context, i) {
+                  if (i > 0) {
+                    return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: DebtTile(entry: history[i - 1]));
+                  }
+                  return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: PersonAvatar(
+                                initials: person.initials,
+                                colorIndex: person.avatarColorIndex),
+                            title: Text(
+                                Ledger.describeBalance(person.name, balance),
+                                style: Theme.of(context).textTheme.titleLarge),
+                            subtitle: person.phone == null
+                                ? null
+                                : Text(person.phone!)),
+                        if (balance != 0)
+                          Wrap(spacing: 8, children: [
+                            FilledButton.icon(
+                                onPressed: () => add(repayment: true),
+                                icon: const Icon(Icons.payments_outlined),
+                                label: const Text('Record repayment')),
+                            TextButton(
+                                onPressed: () =>
+                                    add(repayment: true, settle: true),
+                                child: const Text('Settle up'))
+                          ]),
+                        if (history.isNotEmpty)
+                          _BalanceHistory(history: history),
+                        Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Text('Transactions (${history.length})',
+                                style:
+                                    Theme.of(context).textTheme.titleMedium)),
+                        if (history.isEmpty) const Text('No transactions yet.'),
+                      ]);
+                })));
+  }
+}
+
+class _BalanceHistory extends StatelessWidget {
+  const _BalanceHistory({required this.history});
+  final List<LedgerEntry> history;
+  @override
+  Widget build(BuildContext context) {
+    var running = 0;
+    final points = [
+      for (final e in history.reversed)
+        (date: e.date, balance: running += e.signedPaise)
+    ];
+    final peak = points.fold(1, (v, p) => max(v, p.balance.abs()));
+    final date = DateFormat('d MMM, h:mm a');
+    return Card(
+        child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(children: [
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                const Text('Balance History'),
+                Text(formatPaise(running))
+              ]),
+              const SizedBox(height: 10),
+              SizedBox(
+                  height: 72,
                   child: Row(
-                    children: [
-                      PersonAvatar(
-                        initials: widget.person.initials,
-                        colorIndex: widget.person.avatarColorIndex,
-                        size: 56,
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.person.name,
-                              style: GoogleFonts.inter(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            if (widget.person.phone != null)
-                              Text(
-                                widget.person.phone!,
-                                style: GoogleFonts.inter(
-                                  fontSize: 14,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            balance == 0
-                                ? 'Settled'
-                                : '₹${balance.abs().toStringAsFixed(0)}',
-                            style: GoogleFonts.inter(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: balance == 0
-                                  ? Colors.grey
-                                  : balance > 0
-                                      ? AppTheme.owedGreen
-                                      : AppTheme.oweRed,
-                            ),
-                          ),
-                          if (balance != 0)
-                            Text(
-                              balance > 0 ? 'owes you' : 'you owe',
-                              style: GoogleFonts.inter(
-                                fontSize: 12,
-                                color: Colors.grey,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                // Balance chart
-                if (_debts.isNotEmpty) _buildBalanceChart(),
-
-                const SizedBox(height: 8),
-
-                // Tabs
-                TabBar(
-                  controller: _tabController,
-                  labelColor: AppTheme.primary,
-                  unselectedLabelColor: Colors.grey,
-                  indicatorColor: AppTheme.primary,
-                  dividerColor: Theme.of(context).dividerTheme.color,
-                  tabs: [
-                    Tab(text: 'All (${_debts.length})'),
-                    Tab(text: 'Active (${_activeDebts.length})'),
-                    Tab(text: 'Paid (${_paidDebts.length})'),
-                  ],
-                ),
-
-                // Tab content
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _buildDebtList(_debts),
-                      _buildDebtList(_activeDebts),
-                      _buildDebtList(_paidDebts),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'add_debt_person',
-        onPressed: () async {
-          await Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  AddDebtScreen(preselectedPerson: widget.person),
-            ),
-          );
-          _loadDebts();
-        },
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Add Debt'),
-      ),
-    );
-  }
-
-  Widget _buildBalanceChart() {
-    // Build running balance over time from debts sorted by date
-    final sorted = List<Debt>.from(_debts)
-      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-
-    // Calculate cumulative balance at each debt entry
-    List<double> balances = [];
-    List<String> labels = [];
-    double running = 0;
-    String dateKey(DateTime dt) => '${dt.day}/${dt.month}';
-    String timeOf(DateTime dt) =>
-        '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
-    final dateCounts = <String, int>{};
-    for (final d in sorted) {
-      final k = dateKey(d.createdAt);
-      dateCounts[k] = (dateCounts[k] ?? 0) + 1;
-    }
-    final allSameDay = dateCounts.length == 1;
-    for (final d in sorted) {
-      running += d.type == DebtType.lent ? d.amount : -d.amount;
-      balances.add(running);
-      final dt = d.createdAt;
-      final date = dateKey(dt);
-      if (allSameDay) {
-        labels.add(timeOf(dt));
-      } else if (dateCounts[date]! > 1) {
-        labels.add('$date ${timeOf(dt)}');
-      } else {
-        labels.add(date);
-      }
-    }
-
-    if (balances.isEmpty) return const SizedBox.shrink();
-
-    final maxVal = balances.map((b) => b.abs()).reduce(max).clamp(1.0, double.infinity);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.withValues(alpha: 0.12)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.bar_chart_rounded, size: 16, color: Colors.grey[500]),
-              const SizedBox(width: 6),
-              Text(
-                'Balance History',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.grey[500],
-                ),
-              ),
-              const Spacer(),
-              Text(
-                '₹${balances.last.toStringAsFixed(0)}',
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: balances.last >= 0 ? AppTheme.owedGreen : AppTheme.oweRed,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 80,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: List.generate(balances.length, (i) {
-                final ratio = (balances[i].abs() / maxVal).clamp(0.05, 1.0);
-                final isPositive = balances[i] >= 0;
-                return Expanded(
-                  child: Tooltip(
-                    message: '${labels[i]}: ₹${balances[i].toStringAsFixed(0)}',
-                    child: Container(
-                      margin: EdgeInsets.symmetric(
-                        horizontal: balances.length > 15 ? 0.5 : 2,
-                      ),
-                      height: 80 * ratio,
-                      decoration: BoxDecoration(
-                        color: isPositive
-                            ? AppTheme.owedGreen.withValues(alpha: 0.7)
-                            : AppTheme.oweRed.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                  ),
-                );
-              }),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              if (labels.isNotEmpty)
-                Text(labels.first,
-                    style: GoogleFonts.inter(
-                        fontSize: 10, color: Colors.grey[500])),
-              if (labels.length > 1)
-                Text(labels.last,
-                    style: GoogleFonts.inter(
-                        fontSize: 10, color: Colors.grey[500])),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDebtList(List<Debt> debts) {
-    if (debts.isEmpty) {
-      return Center(
-        child: Text(
-          'No debts',
-          style: GoogleFonts.inter(fontSize: 15, color: Colors.grey),
-        ),
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: _loadDebts,
-      child: ListView.builder(
-        padding: const EdgeInsets.all(20),
-        itemCount: debts.length,
-        itemBuilder: (context, i) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: DebtTile(
-              debt: debts[i],
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => DebtDetailScreen(
-                      debt: debts[i],
-                      person: widget.person,
-                    ),
-                  ),
-                );
-                _loadDebts();
-              },
-            ),
-          );
-        },
-      ),
-    );
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        for (final p in points)
+                          Expanded(
+                              child: Tooltip(
+                                  message:
+                                      '${date.format(p.date)}: ${formatPaise(p.balance)}',
+                                  child: Container(
+                                      height:
+                                          max(2, 72 * p.balance.abs() / peak),
+                                      margin: const EdgeInsets.symmetric(
+                                          horizontal: 0.5),
+                                      color: p.balance < 0
+                                          ? AppTheme.oweRed
+                                          : AppTheme.owedGreen)))
+                      ])),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                Text(DateFormat.MMMd().format(points.first.date)),
+                Text(DateFormat.MMMd().format(points.last.date))
+              ]),
+            ])));
   }
 }

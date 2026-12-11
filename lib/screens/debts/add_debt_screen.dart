@@ -4,14 +4,25 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/person.dart';
-import '../../models/debt.dart';
-import '../../services/supabase_service.dart';
+import '../../models/ledger.dart';
+import '../../models/expense_split.dart';
+import '../../services/ledger_controller.dart';
 import 'dart:math';
 
 class AddDebtScreen extends StatefulWidget {
   final Person? preselectedPerson;
+  final LedgerEntry? entry;
+  final String? editVersion;
+  final bool repayment;
+  final bool settle;
 
-  const AddDebtScreen({super.key, this.preselectedPerson});
+  const AddDebtScreen(
+      {super.key,
+      this.preselectedPerson,
+      this.entry,
+      this.editVersion,
+      this.repayment = false,
+      this.settle = false});
 
   @override
   State<AddDebtScreen> createState() => _AddDebtScreenState();
@@ -21,18 +32,41 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
   final _amountController = TextEditingController();
   final _descController = TextEditingController();
   Person? _selectedPerson;
-  DebtType _type = DebtType.lent;
+  EntryKind _kind = EntryKind.lent;
+  bool get _repayment => widget.entry?.kind.isRepayment ?? widget.repayment;
+  bool get _personRepayment => _repayment && widget.entry == null;
+  EntryKind get _firstKind => _repayment ? EntryKind.received : EntryKind.lent;
+  EntryKind get _secondKind =>
+      _repayment ? EntryKind.repaid : EntryKind.borrowed;
   DateTime? _dueDate;
   DateTime? _when; // null = use current date & time on save
   bool _isLoading = false;
   List<Person> _people = [];
-  bool _loadingPeople = true;
+  late String _version;
 
   @override
   void initState() {
     super.initState();
-    _selectedPerson = widget.preselectedPerson;
-    _loadPeople();
+    final ledger = LedgerScope.read(context);
+    _version = widget.editVersion ?? ledger.snapshot!.version;
+    _people = ledger.book.people.values.toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final entry = widget.entry;
+    _selectedPerson =
+        ledger.book.people[widget.preselectedPerson?.id ?? entry?.personId];
+    if (entry != null) {
+      _kind = entry.kind;
+      _amountController.text = formatPaise(entry.amountPaise, symbol: '');
+      _descController.text = entry.note ?? '';
+      _when = entry.date;
+      _dueDate = entry.dueDate;
+    } else if (_repayment && _selectedPerson != null) {
+      final balance = ledger.book.balances[_selectedPerson!.id] ?? 0;
+      _kind = balance >= 0 ? EntryKind.received : EntryKind.repaid;
+      if (widget.settle) {
+        _amountController.text = formatPaise(balance.abs(), symbol: '');
+      }
+    }
   }
 
   @override
@@ -42,24 +76,16 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
     super.dispose();
   }
 
-  Future<void> _loadPeople() async {
-    final people = await SupabaseService.getPeople();
-    if (mounted) {
-      setState(() {
-        _people = people;
-        _loadingPeople = false;
-      });
-    }
-  }
-
   Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final initial = _dueDate ?? now.add(const Duration(days: 7));
     final date = await showDatePicker(
       context: context,
-      initialDate: DateTime.now().add(const Duration(days: 7)),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+      initialDate: initial,
+      firstDate: initial.isBefore(now) ? initial : now,
+      lastDate: DateTime(max(initial.year, now.year + 5), 12, 31),
     );
-    if (date != null) setState(() => _dueDate = date);
+    if (date != null && mounted) setState(() => _dueDate = date);
   }
 
   Future<void> _pickWhen() async {
@@ -68,8 +94,8 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
     final date = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(2000),
-      lastDate: now,
+      firstDate: DateTime(min(initial.year, 2000)),
+      lastDate: initial.isAfter(now) ? initial : now,
     );
     if (date == null || !mounted) return;
     final time = await showTimePicker(
@@ -85,30 +111,73 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
   }
 
   Future<void> _submit() async {
-    final amount = double.tryParse(_amountController.text.trim());
+    if (_isLoading || ModalRoute.of(context)?.isCurrent != true) return;
+    final amount = parsePaise(_amountController.text);
     if (_selectedPerson == null) {
       _showSnack('Please select a person');
       return;
     }
-    if (amount == null || amount <= 0) {
+    if (amount <= 0 || amount > 999999999999) {
       _showSnack('Please enter a valid amount');
       return;
     }
 
-    setState(() => _isLoading = true);
-
     try {
-      await SupabaseService.addDebt(
-        personId: _selectedPerson!.id,
-        amount: amount,
-        type: _type,
-        description: _descController.text.trim().isEmpty
-            ? null
-            : _descController.text.trim(),
-        dueDate: _dueDate,
-        createdAt: _when ?? DateTime.now(),
-      );
-      if (mounted) Navigator.pop(context, true);
+      final ledger = LedgerScope.read(context);
+      final person = _selectedPerson!;
+      final old = widget.entry;
+      final reversals = <String>[];
+      if (_repayment) {
+        final changes = {person.id: _kind.sign * amount};
+        if (old != null) {
+          changes.update(old.personId, (v) => v - old.signedPaise,
+              ifAbsent: () => -old.signedPaise);
+        }
+        final balances = ledger.book.balances;
+        for (final delta in changes.entries) {
+          final before = balances[delta.key] ?? 0;
+          final after = before + delta.value;
+          if (before != 0 && after != 0 && before.sign != after.sign) {
+            reversals.add(Ledger.describeBalance(
+                ledger.book.people[delta.key]!.name, after));
+          }
+        }
+      }
+      if (reversals.isNotEmpty) {
+        final ok = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+                    title: const Text('Reverse the balance?'),
+                    content:
+                        Text('After this change:\n${reversals.join('\n')}'),
+                    actions: [
+                      TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel')),
+                      FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: const Text('Save repayment'))
+                    ]));
+        if (ok != true || !mounted) return;
+      }
+      setState(() => _isLoading = true);
+      final id = old?.id ?? LedgerController.uuid.v4();
+      final note = _descController.text.trim();
+      final entry = LedgerEntry(
+          id: id,
+          personId: person.id,
+          amountPaise: amount,
+          kind: _kind,
+          note: note.isEmpty ? null : note,
+          date: _when ?? DateTime.now(),
+          dueDate: _dueDate,
+          splitGroupId: old?.splitGroupId);
+      await ledger.change((book) {
+        book.entries[id] = entry;
+      }, expected: old != null || _repayment ? _version : null);
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       if (mounted) _showSnack('Error: $e');
     } finally {
@@ -127,13 +196,13 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
   }
 
   Future<void> _quickAddPerson() async {
-    final nameController = TextEditingController();
+    var name = '';
     final result = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Quick add person'),
         content: TextField(
-          controller: nameController,
+          onChanged: (value) => name = value,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
           decoration: const InputDecoration(hintText: 'Name'),
@@ -144,113 +213,133 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
             child: const Text('Cancel'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(ctx, nameController.text.trim()),
+            onPressed: () => Navigator.pop(ctx, name.trim()),
             child: const Text('Add'),
           ),
         ],
       ),
     );
 
-    if (result != null && result.isNotEmpty) {
-      final person = await SupabaseService.addPerson(
-        name: result,
-        avatarColorIndex: Random().nextInt(AppTheme.avatarColors.length),
-      );
-      setState(() {
-        _people.add(person);
-        _selectedPerson = person;
-      });
+    if (result != null && result.isNotEmpty && mounted) {
+      final ledger = LedgerScope.read(context);
+      try {
+        final person = await ledger.addPerson(
+          name: result,
+          avatarColorIndex: Random().nextInt(AppTheme.avatarColors.length),
+          expected: widget.entry != null || _repayment ? _version : null,
+        );
+        if (!mounted) return;
+        _version = ledger.snapshot!.version;
+        setState(() {
+          _people.add(person);
+          _selectedPerson = person;
+        });
+      } catch (e) {
+        if (mounted) _showSnack('$e');
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    if (_personRepayment && _selectedPerson == null) {
+      return Scaffold(
+          appBar: AppBar(), body: const Center(child: Text('Person removed')));
+    }
     return Scaffold(
-      appBar: AppBar(title: const Text('Add Debt')),
+      appBar: AppBar(
+          title: Text(widget.entry != null
+              ? 'Edit transaction'
+              : _repayment
+                  ? 'Record repayment'
+                  : 'Add Debt')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Lent / Borrowed toggle
-            Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).inputDecorationTheme.fillColor,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () =>
-                          setState(() => _type = DebtType.lent),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        decoration: BoxDecoration(
-                          color: _type == DebtType.lent
-                              ? AppTheme.owedGreen
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Center(
-                          child: Text(
-                            'I Lent',
-                            style: GoogleFonts.inter(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: _type == DebtType.lent
-                                  ? Colors.white
-                                  : Colors.grey,
+            if (_personRepayment) ...[
+              Text(
+                  _kind == EntryKind.received
+                      ? 'Repayment from ${_selectedPerson!.name}'
+                      : 'Repayment to ${_selectedPerson!.name}',
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+            ] else ...[
+              Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).inputDecorationTheme.fillColor,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _kind = _firstKind),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          decoration: BoxDecoration(
+                            color: _kind == _firstKind
+                                ? AppTheme.owedGreen
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Center(
+                            child: Text(
+                              _repayment ? 'They paid me' : 'I Lent',
+                              style: GoogleFonts.inter(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: _kind == _firstKind
+                                    ? Colors.white
+                                    : Colors.grey,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () =>
-                          setState(() => _type = DebtType.borrowed),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        decoration: BoxDecoration(
-                          color: _type == DebtType.borrowed
-                              ? AppTheme.oweRed
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Center(
-                          child: Text(
-                            'I Borrowed',
-                            style: GoogleFonts.inter(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: _type == DebtType.borrowed
-                                  ? Colors.white
-                                  : Colors.grey,
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _kind = _secondKind),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          decoration: BoxDecoration(
+                            color: _kind == _secondKind
+                                ? AppTheme.oweRed
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Center(
+                            child: Text(
+                              _repayment ? 'I paid them' : 'I Borrowed',
+                              style: GoogleFonts.inter(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: _kind == _secondKind
+                                    ? Colors.white
+                                    : Colors.grey,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 24),
+              const SizedBox(height: 24),
 
-            // Person selector
-            Text(
-              'Person',
-              style:
-                  GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            if (_loadingPeople)
-              const LinearProgressIndicator()
-            else
+              // Person selector
+              Text(
+                'Person',
+                style: GoogleFonts.inter(
+                    fontSize: 14, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
@@ -266,8 +355,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                                 child: Text(p.name),
                               ))
                           .toList(),
-                      onChanged: (p) =>
-                          setState(() => _selectedPerson = p),
+                      onChanged: (p) => setState(() => _selectedPerson = p),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -281,8 +369,17 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                   ),
                 ],
               ),
-            const SizedBox(height: 20),
-
+              const SizedBox(height: 20),
+            ],
+            if (_repayment && _selectedPerson != null)
+              Padding(
+                  padding: const EdgeInsets.only(bottom: 20),
+                  child: Text(Ledger.describeBalance(
+                      _selectedPerson!.name,
+                      LedgerScope.of(context)
+                              .book
+                              .balances[_selectedPerson!.id] ??
+                          0))),
             // Amount
             Text(
               'Amount (₹)',
@@ -330,41 +427,53 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
             ),
             const SizedBox(height: 10),
             // Quick category tags
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                'Rent', 'Loan', 'Dinner', 'Lunch', 'Salary', 'Gas',
-                'Groceries', 'Chai', 'Movie', 'Travel', 'Shopping', 'Recharge',
-              ].map((tag) {
-                final isSelected = _descController.text.trim().toLowerCase() ==
-                    tag.toLowerCase();
-                return ActionChip(
-                  label: Text(tag),
-                  labelStyle: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: isSelected ? Colors.white : null,
-                  ),
-                  backgroundColor: isSelected
-                      ? AppTheme.primary
-                      : AppTheme.primary.withValues(alpha: 0.06),
-                  side: BorderSide(
-                    color: isSelected
+            if (!_repayment)
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  'Rent',
+                  'Loan',
+                  'Dinner',
+                  'Lunch',
+                  'Salary',
+                  'Gas',
+                  'Groceries',
+                  'Chai',
+                  'Movie',
+                  'Travel',
+                  'Shopping',
+                  'Recharge',
+                ].map((tag) {
+                  final isSelected =
+                      _descController.text.trim().toLowerCase() ==
+                          tag.toLowerCase();
+                  return ActionChip(
+                    label: Text(tag),
+                    labelStyle: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: isSelected ? Colors.white : null,
+                    ),
+                    backgroundColor: isSelected
                         ? AppTheme.primary
-                        : AppTheme.primary.withValues(alpha: 0.15),
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _descController.text = tag;
-                      _descController.selection = TextSelection.fromPosition(
-                        TextPosition(offset: tag.length),
-                      );
-                    });
-                  },
-                );
-              }).toList(),
-            ),
+                        : AppTheme.primary.withValues(alpha: 0.06),
+                    side: BorderSide(
+                      color: isSelected
+                          ? AppTheme.primary
+                          : AppTheme.primary.withValues(alpha: 0.15),
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _descController.text = tag;
+                        _descController.selection = TextSelection.fromPosition(
+                          TextPosition(offset: tag.length),
+                        );
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
             const SizedBox(height: 20),
 
             // When it happened
@@ -397,8 +506,8 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                     if (_when != null)
                       GestureDetector(
                         onTap: () => setState(() => _when = null),
-                        child: const Icon(Icons.clear, size: 18,
-                            color: Colors.grey),
+                        child: const Icon(Icons.clear,
+                            size: 18, color: Colors.grey),
                       ),
                   ],
                 ),
@@ -407,42 +516,44 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
             const SizedBox(height: 20),
 
             // Due date
-            Text(
-              'Due date (optional)',
-              style:
-                  GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: _pickDate,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).inputDecorationTheme.fillColor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.calendar_today_outlined, size: 20),
-                    const SizedBox(width: 12),
-                    Text(
-                      _dueDate != null
-                          ? DateFormat('d MMMM yyyy').format(_dueDate!)
-                          : 'No due date',
-                      style: GoogleFonts.inter(fontSize: 15),
-                    ),
-                    const Spacer(),
-                    if (_dueDate != null)
-                      GestureDetector(
-                        onTap: () => setState(() => _dueDate = null),
-                        child: const Icon(Icons.clear, size: 18,
-                            color: Colors.grey),
+            if (!_repayment) ...[
+              Text(
+                'Due date (optional)',
+                style: GoogleFonts.inter(
+                    fontSize: 14, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: _pickDate,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).inputDecorationTheme.fillColor,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.calendar_today_outlined, size: 20),
+                      const SizedBox(width: 12),
+                      Text(
+                        _dueDate != null
+                            ? DateFormat('d MMMM yyyy').format(_dueDate!)
+                            : 'No due date',
+                        style: GoogleFonts.inter(fontSize: 15),
                       ),
-                  ],
+                      const Spacer(),
+                      if (_dueDate != null)
+                        GestureDetector(
+                          onTap: () => setState(() => _dueDate = null),
+                          child: const Icon(Icons.clear,
+                              size: 18, color: Colors.grey),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
             const SizedBox(height: 32),
 
             // Submit
@@ -453,7 +564,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                 onPressed: _isLoading ? null : _submit,
                 style: ElevatedButton.styleFrom(
                   backgroundColor:
-                      _type == DebtType.lent ? AppTheme.owedGreen : AppTheme.oweRed,
+                      _kind.sign > 0 ? AppTheme.owedGreen : AppTheme.oweRed,
                 ),
                 child: _isLoading
                     ? const SizedBox(
@@ -465,9 +576,15 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                         ),
                       )
                     : Text(
-                        _type == DebtType.lent
-                            ? 'Record — They owe me'
-                            : 'Record — I owe them',
+                        widget.entry != null
+                            ? 'Save changes'
+                            : _repayment
+                                ? (_kind == EntryKind.received
+                                    ? '${_selectedPerson!.name} paid you'
+                                    : 'You paid ${_selectedPerson!.name}')
+                                : _kind == EntryKind.lent
+                                    ? 'Record — They owe me'
+                                    : 'Record — I owe them',
                         style: GoogleFonts.inter(
                             fontSize: 16, fontWeight: FontWeight.w600),
                       ),

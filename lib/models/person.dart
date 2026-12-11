@@ -1,6 +1,6 @@
 class Person {
   final String id;
-  final String userId; // Supabase auth user
+  final String userId;
   final String name;
   final String? phone;
   final int avatarColorIndex;
@@ -14,12 +14,6 @@ class Person {
     required this.avatarColorIndex,
     required this.createdAt,
   });
-
-  /// Net balance: positive = they owe you, negative = you owe them
-  double get netBalance => _netBalance;
-  double _netBalance = 0;
-
-  void setNetBalance(double value) => _netBalance = value;
 
   factory Person.fromJson(Map<String, dynamic> json) {
     return Person(

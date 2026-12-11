@@ -1,20 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
+import '../models/expense_split.dart';
 
 class BalanceCard extends StatelessWidget {
-  final double owedToYou;
-  final double youOwe;
+  final int owedToYouPaise;
+  final int youOwePaise;
   final String currencySymbol;
 
   const BalanceCard({
     super.key,
-    required this.owedToYou,
-    required this.youOwe,
+    required this.owedToYouPaise,
+    required this.youOwePaise,
     this.currencySymbol = '₹',
   });
 
-  double get net => owedToYou - youOwe;
+  int get net => owedToYouPaise - youOwePaise;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +53,7 @@ class BalanceCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '${net >= 0 ? '+' : ''}$currencySymbol${net.abs().toStringAsFixed(2)}',
+            '${net >= 0 ? '+' : ''}${formatPaise(net, symbol: currencySymbol)}',
             style: GoogleFonts.inter(
               fontSize: 36,
               fontWeight: FontWeight.w800,
@@ -64,7 +65,9 @@ class BalanceCard extends StatelessWidget {
                 ? 'You are owed overall'
                 : net < 0
                     ? 'You owe overall'
-                    : 'All settled up!',
+                    : owedToYouPaise == 0
+                        ? 'All settled up!'
+                        : 'Balances offset overall',
             style: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: FontWeight.w500,
@@ -82,7 +85,7 @@ class BalanceCard extends StatelessWidget {
               Expanded(
                 child: _StatColumn(
                   label: 'Owed to you',
-                  amount: owedToYou,
+                  amount: owedToYouPaise,
                   color: AppTheme.owedGreen,
                   icon: Icons.arrow_downward_rounded,
                   currencySymbol: currencySymbol,
@@ -96,7 +99,7 @@ class BalanceCard extends StatelessWidget {
               Expanded(
                 child: _StatColumn(
                   label: 'You owe',
-                  amount: youOwe,
+                  amount: youOwePaise,
                   color: AppTheme.oweRed,
                   icon: Icons.arrow_upward_rounded,
                   currencySymbol: currencySymbol,
@@ -112,7 +115,7 @@ class BalanceCard extends StatelessWidget {
 
 class _StatColumn extends StatelessWidget {
   final String label;
-  final double amount;
+  final int amount;
   final Color color;
   final IconData icon;
   final String currencySymbol;
@@ -147,7 +150,7 @@ class _StatColumn extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          '$currencySymbol${amount.toStringAsFixed(2)}',
+          formatPaise(amount, symbol: currencySymbol),
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w700,

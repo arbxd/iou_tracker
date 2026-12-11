@@ -1,177 +1,154 @@
 import 'dart:convert';
+import 'package:uuid/uuid.dart';
+import '../models/ledger.dart';
+import '../models/person.dart';
 
-/// Parses a backup exported from the "Who Owes Me" app into an [ImportPlan].
-///
-/// The export is JSON. Only `map_people` (each person's current entries) is
-/// used; `history` is an audit log of edits and deletions and is ignored.
-///
-/// Each entry has `cents` (positive = they owe you, negative = you owe them
-/// or they paid you back), `time` (ms since epoch), an optional `name`
-/// (description) and a `currencyId`.
-///
-/// Mapping, processed per person in time order:
-/// * positive entry            → a "lent" debt.
-/// * negative "Settlement"     → a payment against that person's oldest
-///                               unpaid lent debts; anything left over
-///                               becomes a "borrowed" debt.
-/// * any other negative entry  → a "borrowed" debt.
-///
-/// This keeps every person's net balance identical to the old app.
+/// Only map_people contains current entries. History includes deleted events.
 class WhoOwesMeImporter {
-  WhoOwesMeImporter._();
-
   static ImportPlan parse(String raw) {
     final Object? decoded;
     try {
-      decoded = jsonDecode(raw.replaceFirst('﻿', '').trim());
+      decoded = jsonDecode(raw.replaceFirst('\uFEFF', '').trim());
     } on FormatException {
       throw const ImportFormatException('This file is not valid JSON.');
     }
-    if (decoded is! Map<String, dynamic> ||
-        decoded['map_people'] is! Map<String, dynamic>) {
+    if (decoded is! Map || decoded['map_people'] is! Map) {
       throw const ImportFormatException(
           'This does not look like a "Who Owes Me" backup.');
     }
-
-    final currencies = (decoded['map_currencies'] as Map?) ?? const {};
-    final skippedCurrencies = <String, int>{};
+    final currencies = decoded['map_currencies'] as Map? ?? {};
+    final skipped = <String, int>{};
     final people = <ImportPerson>[];
-
-    for (final rawPerson in (decoded['map_people'] as Map).values) {
-      if (rawPerson is! Map) continue;
-      final name = (rawPerson['name'] as String?)?.trim() ?? '';
+    for (final row in (decoded['map_people'] as Map).values) {
+      if (row is! Map) continue;
+      final name = (row['name'] as String?)?.trim() ?? '';
       if (name.isEmpty) continue;
-
-      final events = <Map>[
-        for (final e in (rawPerson['events'] as List? ?? const []))
-          if (e is Map && e['cents'] is num && e['time'] is num) e,
-      ]..sort((a, b) => (a['time'] as num).compareTo(b['time'] as num));
-
       final person = ImportPerson(name);
-      for (final e in events) {
+      for (final e in row['events'] as List? ?? []) {
+        if (e is! Map || e['cents'] is! num || e['time'] is! num) continue;
         final currency = currencies[e['currencyId']];
         final symbol =
             currency is Map ? currency['shortName'] as String? : null;
         if (symbol != null && symbol != '₹') {
           final label = (currency as Map)['name'] as String? ?? symbol;
-          skippedCurrencies[label] = (skippedCurrencies[label] ?? 0) + 1;
+          skipped.update(label, (n) => n + 1, ifAbsent: () => 1);
           continue;
         }
-        _apply(person, e);
+        final paise = (e['cents'] as num).round();
+        if (paise == 0) continue;
+        final note = (e['name'] as String?)?.trim() ?? '';
+        final kind = note.toLowerCase().contains('settle')
+            ? (paise > 0 ? EntryKind.repaid : EntryKind.received)
+            : (paise > 0 ? EntryKind.lent : EntryKind.borrowed);
+        person.events.add(ImportEvent(
+            kind,
+            paise.abs(),
+            DateTime.fromMillisecondsSinceEpoch((e['time'] as num).toInt()),
+            note.isEmpty ? null : note));
       }
+      person.events.sort((a, b) => a.date.compareTo(b.date));
       people.add(person);
     }
-
     people.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    return ImportPlan(people, skippedCurrencies);
+    return ImportPlan(people, skipped);
   }
-
-  static void _apply(ImportPerson person, Map e) {
-    final paise = (e['cents'] as num).round();
-    if (paise == 0) return;
-    final at = DateTime.fromMillisecondsSinceEpoch((e['time'] as num).toInt());
-    final description = (e['name'] as String?)?.trim();
-    final note =
-        (description == null || description.isEmpty) ? null : description;
-
-    if (paise > 0) {
-      person.debts.add(ImportDebt(
-          lent: true, amountPaise: paise, description: note, createdAt: at));
-      return;
-    }
-
-    var remaining = -paise;
-    if (_isSettlement(note)) {
-      for (final debt in person.debts) {
-        if (remaining == 0) break;
-        if (!debt.lent || debt.outstandingPaise == 0) continue;
-        final pay = remaining < debt.outstandingPaise
-            ? remaining
-            : debt.outstandingPaise;
-        debt.payments.add(ImportPayment(pay, note ?? 'Settlement', at));
-        remaining -= pay;
-      }
-    }
-    if (remaining > 0) {
-      person.debts.add(ImportDebt(
-          lent: false,
-          amountPaise: remaining,
-          description: note,
-          createdAt: at));
-    }
-  }
-
-  static bool _isSettlement(String? note) =>
-      note != null && note.toLowerCase().contains('settle');
 }
 
 class ImportFormatException implements Exception {
-  final String message;
   const ImportFormatException(this.message);
+  final String message;
   @override
   String toString() => message;
 }
 
 class ImportPlan {
+  const ImportPlan(this.people, this.skippedCurrencies);
   final List<ImportPerson> people;
-
-  /// Entries skipped because they are not in rupees, by currency name.
   final Map<String, int> skippedCurrencies;
+  int get entryCount => people.fold(0, (n, p) => n + p.events.length);
 
-  ImportPlan(this.people, this.skippedCurrencies);
-
-  int get debtCount => people.fold(0, (n, p) => n + p.debts.length);
-  int get paymentCount => people.fold(
-      0, (n, p) => n + p.debts.fold(0, (m, d) => m + d.payments.length));
+  int apply(Ledger book, String owner) {
+    const uuid = Uuid();
+    final names = {
+      for (final p in book.people.values) p.name.trim().toLowerCase(): p.id
+    };
+    final occurrences = <String, int>{};
+    final consumed = <String>{};
+    var added = 0;
+    for (final (index, p) in people.indexed) {
+      final name = p.name.toLowerCase();
+      final id = names.putIfAbsent(name, () => uuid.v4());
+      book.people.putIfAbsent(
+          id,
+          () => Person(
+              id: id,
+              userId: owner,
+              name: p.name,
+              avatarColorIndex: index,
+              createdAt: p.events.firstOrNull?.date ?? DateTime.now()));
+      final existing = book
+          .history(id)
+          .where((row) => !row.id.startsWith('import:'))
+          .toList();
+      for (final e in p.events) {
+        final key = jsonEncode(
+            [name, e.date.millisecondsSinceEpoch, e.kind.name, e.amountPaise]);
+        final n = occurrences.update(key, (v) => v + 1, ifAbsent: () => 0);
+        final source = uuid.v5(Namespace.url.value, 'who-owes-me:$key:$n');
+        final known = !book.imported.add(source);
+        final entryId = 'import:$source';
+        if (book.entries.containsKey(entryId)) continue;
+        final sameTime = existing
+            .where((row) => !consumed.contains(row.id) && row.date == e.date);
+        final match = sameTime
+            .where(
+                (row) => row.kind == e.kind && row.amountPaise == e.amountPaise)
+            .firstOrNull;
+        if (match != null) {
+          consumed.add(match.id);
+          continue;
+        }
+        // Recognize the v1 importer's FIFO fragments (and any borrowed remainder).
+        if (e.kind.isRepayment) {
+          final fragments = sameTime
+              .where(
+                  (row) => row.note == e.note && row.kind.sign == e.kind.sign)
+              .toList();
+          if (fragments.fold<int>(0, (n, row) => n + row.amountPaise) ==
+              e.amountPaise) {
+            consumed.addAll(fragments.map((row) => row.id));
+            continue;
+          }
+        }
+        if (known) {
+          continue; // Keep a deliberate edit or deletion across reimports.
+        }
+        // A deterministic ID also identifies overlapping imports when copying accounts.
+        book.entries[entryId] = LedgerEntry(
+            id: entryId,
+            personId: id,
+            kind: e.kind,
+            amountPaise: e.amountPaise,
+            date: e.date,
+            note: e.note);
+        added++;
+      }
+    }
+    return added;
+  }
 }
 
 class ImportPerson {
-  final String name;
-  final List<ImportDebt> debts = [];
   ImportPerson(this.name);
-
-  /// Positive = they owe you, negative = you owe them.
-  int get netPaise => debts.fold(
-      0, (n, d) => n + (d.lent ? d.outstandingPaise : -d.outstandingPaise));
+  final String name;
+  final List<ImportEvent> events = [];
+  int get netPaise => events.fold(0, (n, e) => n + e.kind.sign * e.amountPaise);
 }
 
-class ImportDebt {
-  final bool lent;
+class ImportEvent {
+  const ImportEvent(this.kind, this.amountPaise, this.date, this.note);
+  final EntryKind kind;
   final int amountPaise;
-  final String? description;
-  final DateTime createdAt;
-  final List<ImportPayment> payments = [];
-
-  ImportDebt({
-    required this.lent,
-    required this.amountPaise,
-    required this.description,
-    required this.createdAt,
-  });
-
-  int get paidPaise => payments.fold(0, (n, p) => n + p.amountPaise);
-  int get outstandingPaise => amountPaise - paidPaise;
-  String get status => paidPaise == 0
-      ? 'pending'
-      : outstandingPaise == 0
-          ? 'paid'
-          : 'partially_paid';
-}
-
-class ImportResult {
-  final int peopleCreated;
-  final int debtsAdded;
-  final int debtsSkipped;
-  const ImportResult({
-    required this.peopleCreated,
-    required this.debtsAdded,
-    required this.debtsSkipped,
-  });
-}
-
-class ImportPayment {
-  final int amountPaise;
-  final String note;
-  final DateTime createdAt;
-  ImportPayment(this.amountPaise, this.note, this.createdAt);
+  final DateTime date;
+  final String? note;
 }

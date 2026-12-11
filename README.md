@@ -5,7 +5,7 @@
 **Keep track of who owes who - without the awkward conversations.**
 
 A clean, modern app for tracking debts and splitting expenses with friends,<br>
-built with Flutter and backed by Supabase.
+built with Flutter, with private Google Drive backups or Supabase email accounts.
 
 ![Flutter](https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white)
 ![Dart](https://img.shields.io/badge/Dart-0175C2?style=for-the-badge&logo=dart&logoColor=white)
@@ -35,9 +35,10 @@ built with Flutter and backed by Supabase.
 | 🍕 | **Expense splitting** | Split a bill between friends equally or with custom amounts, accurate to the paisa |
 | 📊 | **Dashboard** | Your net balance, who owes you, and who you owe, at a glance |
 | 👥 | **People** | Every contact gets an auto-calculated balance and a balance-history chart |
-| ✅ | **Payments** | Log partial or full repayments against any debt |
-| ☁️ | **Cloud sync** | Everything lives in Supabase, so it's on every device you sign in on |
-| 🔐 | **Accounts** | Email & password sign-up, with Row Level Security keeping your data yours |
+| ✅ | **Repayments** | Record a payment against a person's running balance, or settle up in full |
+| ✏️ | **Transaction history** | Hold a transaction in Recent Activity or a person's history to edit or delete it; tapping opens details |
+| ☁️ | **Google accounts (Android & web)** | Save on-device and back up to your own private Google Drive app folder. Restore on another device in Settings |
+| 🔐 | **Email accounts** | Keep using the Supabase-backed ledger, or preview and copy it into a Google account in Settings |
 | 🌗 | **Light & dark mode** | Follows your phone, or pick Light or Dark in Settings |
 | 📥 | **Import** | Bring your people and debts over from a *Who Owes Me* backup file |
 
@@ -99,8 +100,8 @@ Open the APK on your phone, allow **Install unknown apps** when Android asks, th
 | Layer | Choice |
 |---|---|
 | **Frontend** | Flutter (Dart) |
-| **Backend** | Supabase: PostgreSQL, Auth, Realtime |
-| **State** | `StatefulWidget` + `setState`, simple on purpose |
+| **Storage** | Google: local Sembast database (IndexedDB on web) and Drive `appDataFolder`; email: Supabase Auth and PostgreSQL with RLS |
+| **State** | A shared `LedgerController` notifies the dashboard, list and editor screens of account changes |
 | **Navigation** | Plain `Navigator` push/pop |
 | **Charts & fonts** | Custom balance chart · Inter via `google_fonts` |
 
@@ -108,20 +109,27 @@ Open the APK on your phone, allow **Install unknown apps** when Android asks, th
 
 ### 1️⃣ Prerequisites
 
-- [Flutter SDK](https://docs.flutter.dev/get-started/install) (Dart 3.2 or later)
-- A free [Supabase](https://supabase.com) account
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) (tested with Flutter 3.50.2)
 
-### 2️⃣ Set up Supabase
+### 2️⃣ Configure sign-in
 
-1. Create a new project at [supabase.com](https://supabase.com).
+**Google (Android and web):** In one Google Cloud project, enable the **Google Drive API**, configure the OAuth consent screen for `https://www.googleapis.com/auth/drive.appdata`, and create a **Web application** OAuth client. Add the exact web origins you serve (for development, `http://localhost:5173`). Also create an **Android** OAuth client in that project for `com.example.iou_tracker` and the SHA-1 of the certificate that signs the APK; register each debug/release signer you use. Add test users while the OAuth app is in testing. Both platforms use the **web client ID** in the build commands below.
+
+Google sign-in does not create a Supabase user. Allow Drive access from **Settings → Google Drive**. Edits save locally first; while authorized, the app backs them up after editing. **Find backups → Restore** opens an existing copy. Concurrent edits on different devices are detected before making a new current backup; the previous versions remain restorable. This is backup/restore, not live device-to-device sync.
+
+**Supabase (optional, for email accounts):**
+
+1. Open your existing project at [supabase.com](https://supabase.com), or create one for email sign-in.
 2. Open **SQL Editor** in the sidebar.
 3. Paste in [`supabase/migrations/001_initial.sql`](supabase/migrations/001_initial.sql) and run it.
-   This creates the tables, indexes, RLS policies and realtime setup.
+   On an existing v1 project, skip this initial migration.
+4. Run [`supabase/migrations/002_person_ledger.sql`](supabase/migrations/002_person_ledger.sql). Email accounts keep their existing sign-in. The first edit from the new app switches that account to the new ledger; older app versions can no longer write to it. The original rows are kept.
+
+To move an email ledger to Google, sign in with Google and open **Settings → Copy existing email account**. Sign in to the source account, review the balances, and confirm the one-time copy. This also works when the source is an unmodified v1 project.
 
 ### 3️⃣ Add your credentials
 
-In the Supabase dashboard, go to **Settings → API** and copy the **Project URL** and the **anon / public** key.
-Then copy the example config and fill it in:
+Copy the example config. For a Google-only build leave the placeholders as-is; no Supabase project is needed. For email accounts fill in the **Project URL** and **anon / public** key from **Settings → API**:
 
 ```bash
 cp lib/config/supabase_config.example.dart lib/config/supabase_config.dart
@@ -139,11 +147,19 @@ class SupabaseConfig {
 
 ### 4️⃣ Run it
 
+For local builds, put the public **web client ID** in `oauth.local.json` at the project root (gitignored). Flutter does not need the client secret.
+
+```json
+{"GOOGLE_WEB_CLIENT_ID": "YOUR_ID.apps.googleusercontent.com"}
+```
+
 ```bash
 flutter pub get
-flutter run            # pick a device
-flutter run -d chrome  # or run it in the browser
+flutter run -d chrome --web-port 5173 --dart-define-from-file=oauth.local.json
+flutter build apk --release --dart-define-from-file=oauth.local.json
 ```
+
+Use the same file with `flutter build web --release`. In CI you can pass `--dart-define=GOOGLE_WEB_CLIENT_ID=...` instead. For an email-only build, omit the define.
 
 > [!TIP]
 > Building for Windows desktop needs **Developer Mode** turned on
@@ -153,6 +169,7 @@ flutter run -d chrome  # or run it in the browser
 
 ```bash
 flutter test
+dart test --platform chrome test/ledger_web_test.dart  # IndexedDB persistence and account isolation
 ```
 
 ## 📁 Project structure
@@ -170,11 +187,14 @@ lib/
 │   └── supabase_config.example.dart  # Template for the above
 ├── models/
 │   ├── person.dart                   # A contact
-│   ├── debt.dart                     # A debt (lent / borrowed)
-│   ├── payment.dart                  # A repayment
+│   ├── ledger.dart                   # Loans, borrowings, split shares and person-level repayments
+│   ├── debt.dart                     # Original v1 debt rows
+│   ├── payment.dart                  # Original v1 payment rows
 │   └── expense_split.dart            # Split maths, done in paise
 ├── services/
-│   └── supabase_service.dart         # Every Supabase call lives here
+│   ├── ledger_controller.dart        # Shared account ledger, edits and balances
+│   ├── drive_backup.dart             # Private, versioned Google Drive backups
+│   └── supabase_service.dart         # Email account storage and verified copy
 ├── widgets/
 │   ├── person_avatar.dart
 │   ├── balance_card.dart
@@ -186,7 +206,7 @@ lib/
     ├── debts/       add_debt_screen.dart · debt_detail_screen.dart · split_expense_screen.dart
     └── settings/    settings_screen.dart
 
-supabase/migrations/001_initial.sql   # Database schema
+supabase/migrations/                  # Initial v1 schema and person-ledger upgrade
 test/                                 # Unit tests
 ```
 
@@ -196,9 +216,10 @@ test/                                 # Unit tests
 
 | Table | Holds |
 |---|---|
-| `people` | Your contacts: name, phone, avatar colour |
-| `debts` | Each debt: amount, type, status, due date, split group |
-| `payments` | Repayments recorded against debts |
+| `people` | Original v1 contacts: name, phone, avatar colour |
+| `debts` | Original v1 debts: amount, type, status, due date, split group |
+| `payments` | Original v1 repayments recorded against debts |
+| `account_ledgers` | Versioned per-person ledger for upgraded email accounts; compare-and-swap writes prevent lost edits |
 
 🔒 Every table uses **Row Level Security**, so each user can only ever see their own data.
 

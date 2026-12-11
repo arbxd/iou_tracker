@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
-import '../../models/person.dart';
-import '../../services/supabase_service.dart';
+import '../../services/ledger_controller.dart';
+import '../../models/expense_split.dart';
 import '../../widgets/person_avatar.dart';
 import 'person_detail_screen.dart';
 import 'dart:math';
@@ -15,43 +15,13 @@ class PeopleListScreen extends StatefulWidget {
 }
 
 class _PeopleListScreenState extends State<PeopleListScreen> {
-  List<Person> _people = [];
-  bool _isLoading = true;
   final _searchController = TextEditingController();
   String _searchQuery = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _loadPeople();
-  }
 
   @override
   void dispose() {
     _searchController.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadPeople() async {
-    try {
-      final people = await SupabaseService.getPeopleWithBalances();
-      if (mounted) {
-        setState(() {
-          _people = people;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  List<Person> get _filteredPeople {
-    if (_searchQuery.isEmpty) return _people;
-    return _people
-        .where((p) =>
-            p.name.toLowerCase().contains(_searchQuery.toLowerCase()))
-        .toList();
   }
 
   Future<void> _addPerson() async {
@@ -127,14 +97,14 @@ class _PeopleListScreenState extends State<PeopleListScreen> {
 
     if (result == true && nameController.text.trim().isNotEmpty) {
       try {
-        await SupabaseService.addPerson(
+        if (!mounted) return;
+        await LedgerScope.read(context).addPerson(
           name: nameController.text.trim(),
           phone: phoneController.text.trim().isEmpty
               ? null
               : phoneController.text.trim(),
           avatarColorIndex: Random().nextInt(AppTheme.avatarColors.length),
         );
-        _loadPeople();
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -147,196 +117,194 @@ class _PeopleListScreenState extends State<PeopleListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _filteredPeople;
+    final ledger = LedgerScope.of(context);
+    final balances = ledger.book.balances;
+    final filtered = ledger.book.people.values
+        .where((p) => p.name.toLowerCase().contains(_searchQuery.toLowerCase()))
+        .toList()
+      ..sort((a, b) {
+        if ((balances[a.id] == 0) != (balances[b.id] == 0)) {
+          return balances[a.id] == 0 ? 1 : -1;
+        }
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('People'),
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : Column(
-              children: [
-                // Search bar
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (v) => setState(() => _searchQuery = v),
-                    decoration: InputDecoration(
-                      hintText: 'Search people...',
-                      prefixIcon: const Icon(Icons.search, size: 22),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, size: 20),
-                              onPressed: () {
-                                _searchController.clear();
-                                setState(() => _searchQuery = '');
-                              },
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
+      body: Column(
+        children: [
+          // Search bar
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (v) => setState(() => _searchQuery = v),
+              decoration: InputDecoration(
+                hintText: 'Search people...',
+                prefixIcon: const Icon(Icons.search, size: 22),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear, size: 20),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      )
+                    : null,
+              ),
+            ),
+          ),
 
-                // People list
-                Expanded(
-                  child: filtered.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.people_outline,
-                                size: 56,
-                                color: Colors.grey.withValues(alpha: 0.4),
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                _searchQuery.isEmpty
-                                    ? 'No people added yet'
-                                    : 'No results',
-                                style: GoogleFonts.inter(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                              if (_searchQuery.isEmpty) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Tap + to add someone',
-                                  style: GoogleFonts.inter(
-                                    fontSize: 14,
-                                    color: Colors.grey.withValues(alpha: 0.7),
-                                  ),
-                                ),
-                              ],
-                            ],
+          // People list
+          Expanded(
+            child: filtered.isEmpty
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.people_outline,
+                          size: 56,
+                          color: Colors.grey.withValues(alpha: 0.4),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          _searchQuery.isEmpty
+                              ? 'No people added yet'
+                              : 'No results',
+                          style: GoogleFonts.inter(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey,
                           ),
-                        )
-                      : RefreshIndicator(
-                          onRefresh: _loadPeople,
-                          child: ListView.builder(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 4),
-                            itemCount: filtered.length,
-                            itemBuilder: (context, i) {
-                              final person = filtered[i];
-                              final balance = person.netBalance;
-                              final hasBalance = balance != 0;
+                        ),
+                        if (_searchQuery.isEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Tap + to add someone',
+                            style: GoogleFonts.inter(
+                              fontSize: 14,
+                              color: Colors.grey.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: ledger.refresh,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20, vertical: 4),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, i) {
+                        final person = filtered[i];
+                        final balance = balances[person.id]!;
+                        final hasBalance = balance != 0;
 
-                              return Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 4),
-                                child: InkWell(
-                                  onTap: () async {
-                                    await Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => PersonDetailScreen(
-                                            person: person),
-                                      ),
-                                    );
-                                    _loadPeople();
-                                  },
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Container(
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      color: Theme.of(context).cardColor,
-                                      borderRadius:
-                                          BorderRadius.circular(16),
-                                      border: Border.all(
-                                        color:
-                                            Colors.grey.withValues(alpha: 0.15),
-                                      ),
-                                    ),
-                                    child: Row(
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: InkWell(
+                            onTap: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      PersonDetailScreen(person: person),
+                                ),
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(16),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).cardColor,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: Colors.grey.withValues(alpha: 0.15),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  PersonAvatar(
+                                    initials: person.initials,
+                                    colorIndex: person.avatarColorIndex,
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
                                       children: [
-                                        PersonAvatar(
-                                          initials: person.initials,
-                                          colorIndex:
-                                              person.avatarColorIndex,
-                                        ),
-                                        const SizedBox(width: 14),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                person.name,
-                                                style: GoogleFonts.inter(
-                                                  fontSize: 16,
-                                                  fontWeight:
-                                                      FontWeight.w600,
-                                                ),
-                                              ),
-                                              if (person.phone != null)
-                                                Text(
-                                                  person.phone!,
-                                                  style: GoogleFonts.inter(
-                                                    fontSize: 13,
-                                                    color: Colors.grey,
-                                                  ),
-                                                ),
-                                            ],
+                                        Text(
+                                          person.name,
+                                          style: GoogleFonts.inter(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
-                                        if (hasBalance)
-                                          Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.end,
-                                            children: [
-                                              Text(
-                                                '${balance > 0 ? '+' : '-'}₹${balance.abs().toStringAsFixed(0)}',
-                                                style: GoogleFonts.inter(
-                                                  fontSize: 16,
-                                                  fontWeight:
-                                                      FontWeight.w700,
-                                                  color: balance > 0
-                                                      ? AppTheme.owedGreen
-                                                      : AppTheme.oweRed,
-                                                ),
-                                              ),
-                                              Text(
-                                                balance > 0
-                                                    ? 'owes you'
-                                                    : 'you owe',
-                                                style: GoogleFonts.inter(
-                                                  fontSize: 11,
-                                                  color: Colors.grey,
-                                                ),
-                                              ),
-                                            ],
-                                          )
-                                        else
+                                        if (person.phone != null)
                                           Text(
-                                            'settled',
+                                            person.phone!,
                                             style: GoogleFonts.inter(
                                               fontSize: 13,
                                               color: Colors.grey,
                                             ),
                                           ),
-                                        const SizedBox(width: 4),
-                                        const Icon(
-                                          Icons.chevron_right_rounded,
-                                          color: Colors.grey,
-                                          size: 20,
-                                        ),
                                       ],
                                     ),
                                   ),
-                                ),
-                              );
-                            },
+                                  if (hasBalance)
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      children: [
+                                        Text(
+                                          '${balance > 0 ? '+' : '-'}${formatPaise(balance.abs())}',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                            color: balance > 0
+                                                ? AppTheme.owedGreen
+                                                : AppTheme.oweRed,
+                                          ),
+                                        ),
+                                        Text(
+                                          balance > 0 ? 'owes you' : 'you owe',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 11,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  else
+                                    Text(
+                                      'settled',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13,
+                                        color: Colors.grey,
+                                      ),
+                                    ),
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    Icons.chevron_right_rounded,
+                                    color: Colors.grey,
+                                    size: 20,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ),
-                ),
-              ],
-            ),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'add_person',
         onPressed: _addPerson,

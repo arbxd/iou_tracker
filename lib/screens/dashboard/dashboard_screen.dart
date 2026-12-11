@@ -1,205 +1,151 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
-import '../../models/debt.dart';
-import '../../services/supabase_service.dart';
+import '../../services/ledger_controller.dart';
 import '../../widgets/balance_card.dart';
 import '../../widgets/debt_tile.dart';
-import '../../models/person.dart';
 import '../debts/add_debt_screen.dart';
 import '../debts/split_expense_screen.dart';
-import '../debts/debt_detail_screen.dart';
 
-class DashboardScreen extends StatefulWidget {
+class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
 
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
-}
-
-class _DashboardScreenState extends State<DashboardScreen> {
-  Map<String, double> _stats = {'owed_to_you': 0, 'you_owe': 0, 'net': 0};
-  List<Debt> _recentDebts = [];
-  Map<String, Person> _peopleMap = {};
-  bool _isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadData();
-  }
-
-  Future<void> _loadData() async {
-    try {
-      final stats = await SupabaseService.getDashboardStats();
-      final debts = await SupabaseService.getDebts();
-      final people = await SupabaseService.getPeople();
-
-      final map = <String, Person>{};
-      for (final p in people) {
-        map[p.id] = p;
-      }
-
-      if (mounted) {
-        setState(() {
-          _stats = stats;
-          _recentDebts = debts.take(20).toList();
-          _peopleMap = map;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final ledger = LedgerScope.of(context);
+    final recent = ledger.book.history().take(20);
+    final balances = ledger.book.balances.values;
+    final owed = balances.where((v) => v > 0).fold(0, (sum, v) => sum + v);
+    final owe = balances.where((v) => v < 0).fold(0, (sum, v) => sum - v);
     return Scaffold(
       appBar: AppBar(
         title: const Text('IOU Tracker'),
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () {
-              setState(() => _isLoading = true);
-              _loadData();
-            },
+            onPressed: ledger.refresh,
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadData,
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 100),
+      body: RefreshIndicator(
+        onRefresh: ledger.refresh,
+        child: ListView(
+          padding: const EdgeInsets.only(bottom: 100),
+          children: [
+            const SizedBox(height: 8),
+            BalanceCard(
+              owedToYouPaise: owed,
+              youOwePaise: owe,
+            ),
+            const SizedBox(height: 24),
+
+            // Quick actions
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
                 children: [
-                  const SizedBox(height: 8),
-                  BalanceCard(
-                    owedToYou: _stats['owed_to_you'] ?? 0,
-                    youOwe: _stats['you_owe'] ?? 0,
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Quick actions
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _QuickAction(
-                            icon: Icons.add_rounded,
-                            label: 'Add Debt',
-                            color: AppTheme.primary,
-                            onTap: () => _navigateToAddDebt(),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _QuickAction(
-                            icon: Icons.call_split_rounded,
-                            label: 'Split',
-                            color: AppTheme.accent,
-                            onTap: () => _navigateToSplit(),
-                          ),
-                        ),
-                      ],
+                  Expanded(
+                    child: _QuickAction(
+                      icon: Icons.add_rounded,
+                      label: 'Add Debt',
+                      color: AppTheme.primary,
+                      onTap: () => _navigateToAddDebt(context),
                     ),
                   ),
-                  const SizedBox(height: 28),
-
-                  // Recent activity
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Text(
-                      'Recent Activity',
-                      style: GoogleFonts.inter(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _QuickAction(
+                      icon: Icons.call_split_rounded,
+                      label: 'Split',
+                      color: AppTheme.accent,
+                      onTap: () => _navigateToSplit(context),
                     ),
                   ),
-                  const SizedBox(height: 12),
-
-                  if (_recentDebts.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 40),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.receipt_long_outlined,
-                            size: 56,
-                            color: Colors.grey.withValues(alpha: 0.4),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'No debts yet',
-                            style: GoogleFonts.inter(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.grey,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Add a person and start tracking',
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              color: Colors.grey.withValues(alpha: 0.7),
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  else
-                    ...List.generate(_recentDebts.length, (i) {
-                      final debt = _recentDebts[i];
-                      final person = _peopleMap[debt.personId];
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 4),
-                        child: DebtTile(
-                          debt: debt,
-                          personName: person?.name,
-                          onTap: () async {
-                            await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    DebtDetailScreen(debt: debt, person: person),
-                              ),
-                            );
-                            _loadData();
-                          },
-                        ),
-                      );
-                    }),
                 ],
               ),
             ),
+            const SizedBox(height: 28),
+
+            // Recent activity
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                'Recent Activity',
+                style: GoogleFonts.inter(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            if (ledger.loadError != null)
+              Text('Refresh failed: ${ledger.loadError}'),
+            if (recent.isEmpty)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.receipt_long_outlined,
+                      size: 56,
+                      color: Colors.grey.withValues(alpha: 0.4),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'No transactions yet',
+                      style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      ledger.drive == null
+                          ? 'Add a person and start tracking'
+                          : 'Add a person, or restore a backup in Settings → Google Drive',
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        color: Colors.grey.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              for (final entry in recent)
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                  child: DebtTile(
+                    entry: entry,
+                    personName: ledger.book.people[entry.personId]?.name,
+                  ),
+                ),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton(
-        onPressed: _navigateToAddDebt,
+        onPressed: () => _navigateToAddDebt(context),
         child: const Icon(Icons.add_rounded, size: 28),
       ),
     );
   }
 
-  Future<void> _navigateToAddDebt() async {
+  Future<void> _navigateToAddDebt(BuildContext context) async {
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const AddDebtScreen()),
     );
-    _loadData();
   }
 
-  Future<void> _navigateToSplit() async {
+  Future<void> _navigateToSplit(BuildContext context) async {
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const SplitExpenseScreen()),
     );
-    _loadData();
   }
 }
 
