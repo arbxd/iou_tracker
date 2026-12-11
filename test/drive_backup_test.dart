@@ -58,7 +58,7 @@ void main() {
         '123', email, (_) async => {'Authorization': 'Bearer test'},
         client: MockClient(driveApi));
     final ledger = LedgerController(
-        LocalLedgerStore('123', database: Future.value(db)),
+        LocalLedgerStore('device', database: Future.value(db)),
         drive: drive);
     addTearDown(() async {
       ledger.dispose();
@@ -165,12 +165,55 @@ void main() {
     });
     await expectLater(ledger.restore(revision, version), throwsFormatException);
     content[revision.fileId] = jsonEncode({
-      'owner': ledger.owner,
+      'owner': '123',
       'version': version,
       'book': {...ledger.book.toJson(), 'people': []},
     });
     await expectLater(ledger.restore(revision, version), throwsFormatException);
     expect(ledger.snapshot!.version, version);
     expect(ledger.book.people.values.single.name, 'Asha');
+  });
+
+  test(
+      'disconnecting keeps device data; another Google account reviews its own backups first',
+      () async {
+    final ledger = await device();
+    await ledger.addPerson(name: 'Asha', avatarColorIndex: 0);
+    await ledger.backUp();
+    expect(ledger.hasUnbackedChanges, isFalse);
+
+    await ledger.connectDrive(null);
+    expect(ledger.drive, isNull);
+    await ledger.addPerson(name: 'Bo', avatarColorIndex: 1);
+    await ledger.backUp(); // no-op without Google
+    expect(ledger.book.people.length, 2);
+    expect(files.length, 1);
+
+    // Another account whose Drive already holds a backup from account 123.
+    await ledger.connectDrive(
+        DriveBackup('456', email, (_) async => {'Authorization': 'Bearer test'},
+            client: MockClient(driveApi)),
+        newAccount: true);
+    expect(ledger.snapshot!.backedUpVersion, isNull);
+    await expectLater(ledger.backUp(), throwsA(isA<DriveConflict>()));
+    expect(files.length, 1);
+  });
+
+  test('a backup made before device ledgers restores into this device',
+      () async {
+    final ledger = await device();
+    await ledger.addPerson(name: 'Asha', avatarColorIndex: 0);
+    await ledger.backUp();
+    final revision = (await ledger.drive!.list()).single;
+    final book = ledger.book.toJson();
+    for (final p in book['people'] as List) {
+      p['user_id'] = '123'; // v1.0.2 keyed people by Google account
+    }
+    content[revision.fileId] =
+        jsonEncode({'owner': '123', 'version': revision.version, 'book': book});
+    final fresh = await device();
+    await fresh.restore(revision, 'empty');
+    expect(fresh.book.people.values.single.userId, 'device');
+    expect(fresh.book.people.values.single.name, 'Asha');
   });
 }

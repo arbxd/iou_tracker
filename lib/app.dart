@@ -3,7 +3,7 @@ import 'config/theme.dart';
 import 'services/accounts.dart';
 import 'services/ledger_controller.dart';
 import 'services/theme_controller.dart';
-import 'screens/auth/login_screen.dart';
+import 'screens/auth/welcome_screen.dart';
 import 'screens/dashboard/home_shell.dart';
 
 class IOUTrackerApp extends StatelessWidget {
@@ -21,9 +21,9 @@ class IOUTrackerApp extends StatelessWidget {
             darkTheme: AppTheme.darkTheme,
             themeMode: ThemeController.mode.value,
             home: ledger == null
-                ? LoginScreen(accounts: accounts)
+                ? WelcomeScreen(accounts: accounts)
                 : const _LedgerHome());
-        // Above the navigator so pushed routes see the same account and updates.
+        // Above the navigator so pushed routes see the same ledger and updates.
         return ledger == null
             ? app
             : LedgerScope(controller: ledger, child: app);
@@ -47,9 +47,6 @@ class _LedgerHome extends StatelessWidget {
                       TextButton(
                           onPressed: ledger.refresh,
                           child: const Text('Try again')),
-                      TextButton(
-                          onPressed: accounts.signOut,
-                          child: const Text('Sign out')),
                     ]))));
   }
 }

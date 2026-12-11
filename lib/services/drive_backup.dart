@@ -142,7 +142,9 @@ class DriveBackup {
         .timeout(_timeout));
   }
 
-  Future<Ledger> download(DriveRevision revision) async {
+  /// Backups belong to the Google account [owner]; their contents are
+  /// restored into the device ledger owned by [ledgerOwner].
+  Future<Ledger> download(DriveRevision revision, String ledgerOwner) async {
     final uri = Uri.https('www.googleapis.com',
         '/drive/v3/files/${revision.fileId}', {'alt': 'media'});
     final data = await _response(
@@ -150,7 +152,7 @@ class DriveBackup {
     if (data['owner'] != owner || data['version'] != revision.version) {
       throw const FormatException('Backup account or version does not match.');
     }
-    final book = Ledger.fromJson(data['book'], owner);
+    final book = Ledger.fromJson(data['book'], ledgerOwner, adopt: true);
     if (book.people.length != revision.people ||
         book.entries.length != revision.entries) {
       throw const FormatException('Backup contents do not match the preview.');

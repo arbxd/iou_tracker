@@ -2,64 +2,52 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'drive_backup.dart';
 import 'ledger_controller.dart';
 import 'local_ledger_store.dart';
-import 'supabase_service.dart';
 
 final accounts = Accounts();
 
+/// The ledger always lives on this device. Signing in with Google only adds
+/// private Drive backups; signing out keeps the device data.
 class Accounts extends ChangeNotifier {
   static const webClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+  static const deviceOwner = 'device';
   static bool get supportsGoogle =>
-      kIsWeb || defaultTargetPlatform == TargetPlatform.android;
+      webClientId.isNotEmpty &&
+      (kIsWeb || defaultTargetPlatform == TargetPlatform.android);
+
+  static const _startedKey = 'started';
+  static const _googleKey = 'restore_google';
+  static const _driveAccountKey = 'drive_account';
+
+  /// Null until the person chooses how to start on the welcome screen.
   LedgerController? ledger;
-  GoogleSignInAccount? _google;
+  GoogleSignInAccount? google;
   bool googleReady = false;
   String? googleError;
-  String get email =>
-      _google?.email ?? _emailClient?.auth.currentUser?.email ?? '';
-  SupabaseClient? _emailClient;
-  Future<SupabaseClient>? _openingEmail;
-  late SharedPreferences _prefs;
+  SharedPreferences? _prefs;
+
+  /// True when Google was connected last time, even if it has not
+  /// reconnected yet in this session.
+  bool get wantsGoogle => _prefs?.getBool(_googleKey) ?? false;
 
   Future<void> start() async {
-    _prefs = await SharedPreferences.getInstance();
-    final restoreGoogle = _prefs.getBool('restore_google') ?? false;
-    if (!restoreGoogle &&
-        SupabaseService.configured &&
-        (Uri.base.queryParameters.containsKey('code') ||
-            Uri.base.fragment.contains('access_token=') ||
-            await SupabaseService.hasSavedSession())) {
-      await _email();
-    }
-    if (supportsGoogle && webClientId.isNotEmpty) unawaited(_startGoogle());
+    final prefs = _prefs = await SharedPreferences.getInstance();
+    if ((prefs.getBool(_startedKey) ?? false) || wantsGoogle) _openLedger();
+    if (supportsGoogle) unawaited(_startGoogle());
   }
 
-  Future<SupabaseClient> _email() => _openingEmail ??= _connectEmail();
+  void _openLedger() {
+    if (ledger != null) return;
+    final next = ledger = LedgerController(LocalLedgerStore(deviceOwner));
+    notifyListeners();
+    unawaited(next.refresh());
+  }
 
-  Future<SupabaseClient> _connectEmail() async {
-    try {
-      final client = _emailClient = await SupabaseService.openEmailClient();
-      void emailSession(Session? session) {
-        if (_google != null) return;
-        final id = session?.user.id;
-        if (id == ledger?.owner) return;
-        if (id != null) unawaited(_prefs.setBool('restore_google', false));
-        _open(
-            id == null ? null : LedgerController(SupabaseService(client, id)));
-      }
-
-      emailSession(client.auth.currentSession);
-      client.auth.onAuthStateChange.listen(
-          (state) => emailSession(state.session),
-          onError: (Object e) => emailSession(client.auth.currentSession));
-      return client;
-    } catch (_) {
-      _openingEmail = null;
-      rethrow;
-    }
+  Future<void> useOnThisDevice() async {
+    await _prefs!.setBool(_startedKey, true);
+    _openLedger();
   }
 
   Future<void> _startGoogle() async {
@@ -68,36 +56,11 @@ class Accounts extends ChangeNotifier {
       await sdk.initialize(
           clientId: kIsWeb ? webClientId : null,
           serverClientId: kIsWeb ? null : webClientId);
-      sdk.authenticationEvents.listen((event) {
-        if (event is GoogleSignInAuthenticationEventSignIn &&
-            _emailClient?.auth.currentSession == null) {
-          final user = event.user;
-          if (_google?.id == user.id) return;
-          _google = user;
-          googleError = null;
-          unawaited(_prefs.setBool('restore_google', true));
-          final drive = DriveBackup(user.id, user.email, (interactive) async {
-            if (_google?.id != user.id) {
-              throw StateError('Google account changed.');
-            }
-            final authorization = user.authorizationClient;
-            const scopes = [DriveBackup.scope];
-            final token = interactive
-                ? await authorization.authorizeScopes(scopes)
-                : await authorization.authorizationForScopes(scopes);
-            if (token == null) {
-              throw StateError('Enable Google Drive backup in Settings.');
-            }
-            return {'Authorization': 'Bearer ${token.accessToken}'};
-          },
-              clearToken: (token) => user.authorizationClient
-                  .clearAuthorizationToken(accessToken: token));
-          _open(LedgerController(LocalLedgerStore(user.id), drive: drive));
-        } else if (event is GoogleSignInAuthenticationEventSignOut &&
-            _google != null) {
-          _google = null;
-          unawaited(_prefs.setBool('restore_google', false));
-          _open(null);
+      sdk.authenticationEvents.listen((event) async {
+        if (event is GoogleSignInAuthenticationEventSignIn) {
+          await _connected(event.user);
+        } else if (event is GoogleSignInAuthenticationEventSignOut) {
+          await _disconnected();
         }
       }, onError: (Object e) {
         googleError = e.toString();
@@ -105,39 +68,59 @@ class Accounts extends ChangeNotifier {
       });
       googleReady = true;
       notifyListeners();
-      if (ledger == null && (_prefs.getBool('restore_google') ?? false)) {
-        await sdk.attemptLightweightAuthentication();
-      }
+      if (wantsGoogle) await sdk.attemptLightweightAuthentication();
     } catch (e) {
       googleError = e.toString();
       notifyListeners();
     }
   }
 
-  void _open(LedgerController? next) {
-    ledger?.dispose();
-    ledger = next;
+  Future<void> _connected(GoogleSignInAccount user) async {
+    if (google?.id == user.id) return;
+    google = user;
+    googleError = null;
+    final prefs = _prefs!;
+    final previous = prefs.getString(_driveAccountKey);
+    await prefs.setBool(_startedKey, true);
+    await prefs.setBool(_googleKey, true);
+    await prefs.setString(_driveAccountKey, user.id);
+    _openLedger();
     notifyListeners();
-    if (next != null) unawaited(next.refresh());
+    await ledger!.connectDrive(_driveFor(user),
+        newAccount: previous != null && previous != user.id);
   }
 
-  Future<void> signInGoogle() async {
-    await GoogleSignIn.instance.authenticate();
+  DriveBackup _driveFor(GoogleSignInAccount user) =>
+      DriveBackup(user.id, user.email, (interactive) async {
+        if (google?.id != user.id) {
+          throw StateError('Google account changed.');
+        }
+        final authorization = user.authorizationClient;
+        const scopes = [DriveBackup.scope];
+        final token = interactive
+            ? await authorization.authorizeScopes(scopes)
+            : await authorization.authorizationForScopes(scopes);
+        if (token == null) {
+          throw StateError('Allow Google Drive backup in Settings.');
+        }
+        return {'Authorization': 'Bearer ${token.accessToken}'};
+      },
+          clearToken: (token) => user.authorizationClient
+              .clearAuthorizationToken(accessToken: token));
+
+  /// Native platforms only; the web uses Google's own rendered button.
+  Future<void> signInGoogle() => GoogleSignIn.instance.authenticate();
+
+  Future<void> disconnectGoogle() async {
+    await GoogleSignIn.instance.signOut();
+    await _disconnected();
   }
 
-  Future<AuthResponse> signIn(String email, String password) async =>
-      (await _email())
-          .auth
-          .signInWithPassword(email: email, password: password);
-  Future<AuthResponse> signUp(String email, String password) async =>
-      (await _email()).auth.signUp(email: email, password: password);
-  Future<void> resetPassword() =>
-      _emailClient!.auth.resetPasswordForEmail(email);
-  Future<void> signOut() async {
-    if (_google != null) {
-      await GoogleSignIn.instance.signOut();
-    } else {
-      await _emailClient!.auth.signOut();
-    }
+  Future<void> _disconnected() async {
+    if (google == null) return;
+    google = null;
+    await _prefs!.setBool(_googleKey, false);
+    await ledger?.connectDrive(null);
+    notifyListeners();
   }
 }

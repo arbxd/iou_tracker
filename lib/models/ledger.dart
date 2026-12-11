@@ -61,26 +61,14 @@ class LedgerEntry {
 }
 
 class Ledger {
-  Ledger(
-      {Map<String, Person>? people,
-      Map<String, LedgerEntry>? entries,
-      Set<String>? imported,
-      Set<String>? copiedAccounts})
+  Ledger({Map<String, Person>? people, Map<String, LedgerEntry>? entries})
       : people = {...?people},
-        entries = {...?entries},
-        imported = {...?imported},
-        copiedAccounts = {...?copiedAccounts};
+        entries = {...?entries};
 
   final Map<String, Person> people;
   final Map<String, LedgerEntry> entries;
-  final Set<String> imported;
-  final Set<String> copiedAccounts;
 
-  Ledger copy() => Ledger(
-      people: people,
-      entries: entries,
-      imported: imported,
-      copiedAccounts: copiedAccounts);
+  Ledger copy() => Ledger(people: people, entries: entries);
 
   List<LedgerEntry> history([String? personId]) {
     final result = entries.values
@@ -127,20 +115,24 @@ class Ledger {
         'schema': 1,
         'people': people.values.map((p) => p.toJson()).toList(),
         'entries': entries.values.map((e) => e.toJson()).toList(),
-        'imported': imported.toList(),
-        'copied_accounts': copiedAccounts.toList(),
+        // Required by v1.0.2 readers of Drive backups; no longer used.
+        'imported': const [],
+        'copied_accounts': const [],
       };
 
-  factory Ledger.fromJson(Map<String, dynamic> json, String owner) {
+  /// [adopt] assigns every person to [owner], e.g. for a backup written by
+  /// an older version that keyed people by Google account.
+  factory Ledger.fromJson(Map<String, dynamic> json, String owner,
+      {bool adopt = false}) {
     if (json['schema'] != 1) {
       throw const FormatException('Unsupported ledger version.');
     }
-    final book = Ledger(
-        imported: (json['imported'] as List).cast<String>().toSet(),
-        copiedAccounts:
-            (json['copied_accounts'] as List).cast<String>().toSet());
+    final book = Ledger();
     for (final row in json['people'] as List) {
-      final p = Person.fromJson(Map<String, dynamic>.from(row as Map));
+      final p = Person.fromJson({
+        ...Map<String, dynamic>.from(row as Map),
+        if (adopt) 'user_id': owner
+      });
       if (book.people.containsKey(p.id)) {
         throw const FormatException('Duplicate person.');
       }
@@ -155,29 +147,5 @@ class Ledger {
     }
     book.validate(owner);
     return book;
-  }
-
-  void copyAccount(Ledger source, {required String from, required String to}) {
-    source.validate(from);
-    if (copiedAccounts.contains(from)) {
-      throw StateError('This account was already copied.');
-    }
-    if (people.keys.any(source.people.containsKey) ||
-        entries.keys.any(source.entries.containsKey)) {
-      throw StateError(
-          'Some IDs already exist on this device. No records were copied.');
-    }
-    for (final p in source.people.values) {
-      people[p.id] = Person.fromJson({...p.toJson(), 'user_id': to});
-    }
-    entries.addAll(source.entries);
-    imported.addAll(source.imported);
-    copiedAccounts.add(from);
-    final after = balances;
-    for (final e in source.balances.entries) {
-      if (after[e.key] != e.value) {
-        throw StateError('Balance mismatch; copy cancelled.');
-      }
-    }
   }
 }

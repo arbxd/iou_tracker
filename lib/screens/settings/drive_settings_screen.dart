@@ -110,10 +110,18 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
   Widget build(BuildContext context) {
     final ledger = LedgerScope.of(context);
     final saved = ledger.snapshot!.backedUpVersion == ledger.snapshot!.version;
+    if (ledger.drive == null) {
+      return Scaffold(
+          appBar: AppBar(title: const Text('Google Drive')),
+          body: const Padding(
+              padding: EdgeInsets.all(20),
+              child: Text('Google is not connected. Connect it in Settings.')));
+    }
     return Scaffold(
         appBar: AppBar(title: const Text('Google Drive')),
         body: ListView(padding: const EdgeInsets.all(20), children: [
-          Text(accounts.email, style: Theme.of(context).textTheme.titleMedium),
+          Text(accounts.google?.email ?? '',
+              style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           Text(saved
               ? 'This device’s ledger is backed up.'

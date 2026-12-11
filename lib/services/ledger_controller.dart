@@ -9,9 +9,12 @@ import 'drive_backup.dart';
 import 'ledger_store.dart';
 
 class LedgerController extends ChangeNotifier {
-  LedgerController(this.store, {this.drive});
+  LedgerController(this.store, {DriveBackup? drive}) : _drive = drive;
   final LedgerStore store;
-  final DriveBackup? drive;
+  DriveBackup? _drive;
+
+  /// Present while a Google account is connected for backups.
+  DriveBackup? get drive => _drive;
   final _lock = Lock();
   final _driveLock = Lock();
   static const uuid = Uuid();
@@ -31,10 +34,7 @@ class LedgerController extends ChangeNotifier {
         try {
           snapshot = await store.read();
           loadError = null;
-          if (snapshot!.version != 'empty' &&
-              snapshot!.version != snapshot!.backedUpVersion) {
-            _scheduleBackup();
-          }
+          if (hasUnbackedChanges) _scheduleBackup();
         } catch (e) {
           loadError = e.toString();
         }
@@ -71,8 +71,34 @@ class LedgerController extends ChangeNotifier {
         return result;
       });
 
+  bool get hasUnbackedChanges {
+    final s = snapshot;
+    return s != null && s.version != 'empty' && s.version != s.backedUpVersion;
+  }
+
+  /// Connects or disconnects Google Drive without touching the device data.
+  /// A different Google account than last time has its own backup history,
+  /// so the baseline is cleared and its backups are reviewed before upload.
+  Future<void> connectDrive(DriveBackup? next, {bool newAccount = false}) =>
+      _driveLock.synchronized(() async {
+        _backupTimer?.cancel();
+        _drive?.close();
+        _drive = next;
+        backupMessage = null;
+        if (newAccount) {
+          await _lock.synchronized(() async {
+            final s = snapshot;
+            if (s != null && s.backedUpVersion != null) {
+              await _save(s.version, LedgerSnapshot(s.book, s.version));
+            }
+          });
+        }
+        _notify();
+        if (hasUnbackedChanges) _scheduleBackup();
+      });
+
   void _scheduleBackup() {
-    if (drive == null || _closed) return;
+    if (_drive == null || _closed) return;
     _backupTimer?.cancel();
     _backupTimer = Timer(const Duration(seconds: 3), () async {
       try {
@@ -122,9 +148,10 @@ class LedgerController extends ChangeNotifier {
   /// Only an explicit user choice can supersede branches not in our baseline.
   Future<void> backUp({Set<String>? reviewedHeads}) =>
       _driveLock.synchronized(() async {
-        if (_closed) return;
+        final drive = _drive;
+        if (_closed || drive == null) return;
         final current = snapshot!;
-        final heads = DriveRevision.heads(await drive!.list());
+        final heads = DriveRevision.heads(await drive.list());
         final versions = heads.map((h) => h.version).toSet();
         final alreadyUploaded =
             versions.length == 1 && versions.contains(current.version);
@@ -143,7 +170,7 @@ class LedgerController extends ChangeNotifier {
             ? uuid.v4()
             : current.version;
         if (!alreadyUploaded) {
-          await drive!.upload(current.book, version, versions);
+          await drive.upload(current.book, version, versions);
         }
         await _lock.synchronized(() async {
           final latest = snapshot!;
@@ -162,8 +189,10 @@ class LedgerController extends ChangeNotifier {
 
   Future<void> restore(DriveRevision revision, String expected) =>
       _driveLock.synchronized(() async {
+        final drive = _drive;
+        if (drive == null) throw StateError('Connect Google first.');
         if (snapshot!.version != expected) throw LedgerChanged();
-        final restored = await drive!.download(revision);
+        final restored = await drive.download(revision, owner);
         await _lock.synchronized(() async {
           if (snapshot!.version != expected) throw LedgerChanged();
           _backupTimer?.cancel();
@@ -179,7 +208,7 @@ class LedgerController extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _backupTimer?.cancel();
-    drive?.close();
+    _drive?.close();
     super.dispose();
   }
 }
