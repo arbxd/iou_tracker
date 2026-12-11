@@ -13,6 +13,8 @@ main {
   padding: 32px 20px 48px;
 }
 h1 { margin-bottom: 4px; }
+.title { display: flex; align-items: center; gap: 14px; }
+.logo { width: 56px; height: 56px; border-radius: 23%; flex: none; }
 h2 { margin-top: 32px; font-size: 1.2rem; }
 a { color: var(--accent); }
 .lead { font-size: 1.15rem; margin-top: 0; }
