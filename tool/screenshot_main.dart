@@ -14,18 +14,20 @@ import 'package:iou_tracker/services/theme_controller.dart';
 
 Ledger demoLedger(DateTime now) {
   final people = <String, Person>{};
-  void person(String id, String name, int colour) => people[id] = Person(
-      id: id,
-      userId: Accounts.deviceOwner,
-      name: name,
-      avatarColorIndex: colour,
-      createdAt: now.subtract(const Duration(days: 30)));
-  person('rahul', 'Rahul Sharma', 0);
-  person('ananya', 'Ananya Rao', 1);
-  person('sneha', 'Sneha Iyer', 2);
-  person('karan', 'Karan Singh', 3);
-  person('vikram', 'Vikram Nair', 4);
-  person('priya', 'Priya Menon', 5);
+  void person(String id, String name, int colour, [String? phone]) =>
+      people[id] = Person(
+          id: id,
+          userId: Accounts.deviceOwner,
+          name: name,
+          phone: phone,
+          avatarColorIndex: colour,
+          createdAt: now.subtract(const Duration(days: 60)));
+  person('ananya', 'Ananya Rao', 0);
+  person('arjun', 'Arjun Mehta', 1);
+  person('karan', 'Karan Singh', 2);
+  person('priya', 'Priya Patel', 3, '+91 91234 56780');
+  person('rahul', 'Rahul Sharma', 4, '+91 98765 43210');
+  person('sneha', 'Sneha Iyer', 5);
 
   final entries = <String, LedgerEntry>{};
   var n = 0;
@@ -42,17 +44,23 @@ Ledger demoLedger(DateTime now) {
         splitGroupId: split);
   }
 
-  const pizza = Duration.zero;
+  Duration days(int d, [int h = 0]) => Duration(days: d, hours: h);
+  // Balances: Ananya +2650, Arjun +200, Karan -700, Priya +650,
+  // Rahul +2550, Sneha +1950; net +7300.
   for (final who in ['rahul', 'ananya', 'sneha']) {
-    entry(who, EntryKind.lent, 450, pizza, 'Pizza night', split: 'pizza');
+    entry(who, EntryKind.lent, 450, Duration.zero, 'Pizza night',
+        split: 'pizza');
   }
-  entry('karan', EntryKind.borrowed, 1500, const Duration(days: 1, hours: 3),
-      'Groceries');
-  entry('vikram', EntryKind.lent, 6000, const Duration(days: 3), 'Goa hotel');
-  entry('priya', EntryKind.borrowed, 2650, const Duration(days: 5),
-      'Concert tickets');
-  entry('rahul', EntryKind.lent, 4000, const Duration(days: 8), 'Rent share');
-  entry('ananya', EntryKind.received, 400, const Duration(days: 9), 'UPI');
+  entry('karan', EntryKind.repaid, 800, days(1, 2), 'UPI');
+  entry('karan', EntryKind.borrowed, 1500, days(4, 3), 'Groceries');
+  entry('ananya', EntryKind.lent, 2200, days(6), 'Movie and dinner');
+  entry('arjun', EntryKind.lent, 200, days(9), 'Chai and snacks');
+  entry('priya', EntryKind.lent, 650, days(12), 'Cab share');
+  entry('rahul', EntryKind.borrowed, 600, days(16), 'Lunch at the office');
+  entry('sneha', EntryKind.lent, 1500, days(20), 'Hostel deposit');
+  entry('rahul', EntryKind.lent, 1200, days(30), 'Cab to the airport');
+  entry('rahul', EntryKind.received, 1000, days(35), 'Part payment');
+  entry('rahul', EntryKind.lent, 2500, days(45), 'Concert tickets');
   return Ledger(people: people, entries: entries);
 }
 
