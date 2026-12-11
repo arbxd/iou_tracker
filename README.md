@@ -89,11 +89,13 @@ Grab the latest Android build from the **[Releases page](https://github.com/arbx
 
 | File | Size | For |
 |---|:-:|---|
-| `iou_tracker-vX.Y.Z-arm64-v8a.apk` | ~18 MB | **Most phones**: pick this one |
-| `iou_tracker-vX.Y.Z-armeabi-v7a.apk` | ~16 MB | Older 32-bit phones |
-| `iou_tracker-vX.Y.Z.apk` | ~53 MB | Universal, works on any phone |
+| `iou_tracker-vX.Y.Z-arm64-v8a.apk` | ~19 MiB | **Most phones**: pick this one |
+| `iou_tracker-vX.Y.Z-armeabi-v7a.apk` | ~17 MiB | Older 32-bit phones |
+| `iou_tracker-vX.Y.Z.apk` | ~54 MiB | Universal (ARM and x86-64) |
 
-Open the APK on your phone, allow **Install unknown apps** when Android asks, then sign in.
+Open the APK on your phone, allow **Install unknown apps** when Android asks, then sign in. If you're updating, choose the same APK variant you installed previously.
+
+**v1.0.2 account availability:** Google OAuth is in testing; Drive backup requires a registered test account. If you use email sign-in, wait until your Supabase project administrator has applied the [person-ledger migration](supabase/migrations/002_person_ledger.sql) before updating.
 
 ## 🛠 Tech stack
 
