@@ -1,3 +1,4 @@
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../../services/accounts.dart';
@@ -25,6 +26,12 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
     });
     try {
       await action(ledger);
+    } on GoogleSignInException catch (e) {
+      if (mounted) {
+        setState(() => _message = e.code == GoogleSignInExceptionCode.canceled
+            ? 'Google Drive access was not granted. Tap Back up now and choose Allow.'
+            : 'Google Drive access failed: ${e.description ?? e.code.name}');
+      }
     } catch (e) {
       if (mounted) setState(() => _message = e.toString());
     } finally {

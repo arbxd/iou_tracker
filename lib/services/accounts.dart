@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'drive_backup.dart';
 import 'ledger_controller.dart';
@@ -8,8 +10,15 @@ import 'local_ledger_store.dart';
 
 final accounts = Accounts();
 
-/// The ledger always lives on this device. Signing in with Google only adds
-/// private Drive backups; signing out keeps the device data.
+/// The Google account that backs up this device's ledger.
+class GoogleUser {
+  const GoogleUser(this.id, this.email);
+  final String id, email;
+}
+
+/// The ledger always lives on this device and opens straight away. Turning on
+/// Google backup signs in and grants Drive access in one flow; turning it off
+/// keeps the device data.
 class Accounts extends ChangeNotifier {
   static const webClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
   static const deviceOwner = 'device';
@@ -17,110 +26,129 @@ class Accounts extends ChangeNotifier {
       webClientId.isNotEmpty &&
       (kIsWeb || defaultTargetPlatform == TargetPlatform.android);
 
-  static const _startedKey = 'started';
-  static const _googleKey = 'restore_google';
-  static const _driveAccountKey = 'drive_account';
+  // On the web there is no separate sign-in: one authorization popup
+  // identifies the account and grants Drive access together.
+  static const _webScopes = ['openid', 'email', DriveBackup.scope];
+  static const _idKey = 'google_id';
+  static const _emailKey = 'google_email';
 
-  /// Null until the person chooses how to start on the welcome screen.
-  LedgerController? ledger;
-  GoogleSignInAccount? google;
-  bool googleReady = false;
-  String? googleError;
+  late final LedgerController ledger;
+  GoogleUser? google;
   SharedPreferences? _prefs;
-
-  /// True when Google was connected last time, even if it has not
-  /// reconnected yet in this session.
-  bool get wantsGoogle => _prefs?.getBool(_googleKey) ?? false;
+  Future<void>? _sdkReady;
+  GoogleSignInAccount? _androidAccount;
 
   Future<void> start() async {
     final prefs = _prefs = await SharedPreferences.getInstance();
-    if ((prefs.getBool(_startedKey) ?? false) || wantsGoogle) _openLedger();
-    if (supportsGoogle) unawaited(_startGoogle());
-  }
-
-  void _openLedger() {
-    if (ledger != null) return;
-    final next = ledger = LedgerController(LocalLedgerStore(deviceOwner));
-    notifyListeners();
-    unawaited(next.refresh());
-  }
-
-  Future<void> useOnThisDevice() async {
-    await _prefs!.setBool(_startedKey, true);
-    _openLedger();
-  }
-
-  Future<void> _startGoogle() async {
-    final sdk = GoogleSignIn.instance;
-    try {
-      await sdk.initialize(
-          clientId: kIsWeb ? webClientId : null,
-          serverClientId: kIsWeb ? null : webClientId);
-      sdk.authenticationEvents.listen((event) async {
-        if (event is GoogleSignInAuthenticationEventSignIn) {
-          await _connected(event.user);
-        } else if (event is GoogleSignInAuthenticationEventSignOut) {
-          await _disconnected();
-        }
-      }, onError: (Object e) {
-        googleError = e.toString();
-        notifyListeners();
-      });
-      googleReady = true;
-      notifyListeners();
-      if (wantsGoogle) await sdk.attemptLightweightAuthentication();
-    } catch (e) {
-      googleError = e.toString();
-      notifyListeners();
+    ledger = LedgerController(LocalLedgerStore(deviceOwner));
+    unawaited(ledger.refresh());
+    if (!supportsGoogle) return;
+    _sdkReady = GoogleSignIn.instance.initialize(
+        clientId: kIsWeb ? webClientId : null,
+        serverClientId: kIsWeb ? null : webClientId);
+    final id = prefs.getString(_idKey), email = prefs.getString(_emailKey);
+    if (id != null && email != null) {
+      google = GoogleUser(id, email);
+      await ledger.connectDrive(_driveFor(google!));
     }
   }
 
-  Future<void> _connected(GoogleSignInAccount user) async {
-    if (google?.id == user.id) return;
-    google = user;
-    googleError = null;
+  /// Signs in and grants Drive access. Call it straight from a tap: browsers
+  /// only allow the Google popup in response to one.
+  Future<GoogleUser> connectGoogle() async {
+    await _sdkReady;
+    final GoogleUser user;
+    if (kIsWeb) {
+      final token = await GoogleSignIn.instance.authorizationClient
+          .authorizeScopes(_webScopes);
+      user = await _whoIs(token.accessToken);
+    } else {
+      final account = await GoogleSignIn.instance
+          .authenticate(scopeHint: const [DriveBackup.scope]);
+      await account.authorizationClient
+          .authorizeScopes(const [DriveBackup.scope]);
+      _androidAccount = account;
+      user = GoogleUser(account.id, account.email);
+    }
     final prefs = _prefs!;
-    final previous = prefs.getString(_driveAccountKey);
-    await prefs.setBool(_startedKey, true);
-    await prefs.setBool(_googleKey, true);
-    await prefs.setString(_driveAccountKey, user.id);
-    _openLedger();
+    final previous = prefs.getString(_idKey);
+    await prefs.setString(_idKey, user.id);
+    await prefs.setString(_emailKey, user.email);
+    google = user;
     notifyListeners();
-    await ledger!.connectDrive(_driveFor(user),
+    await ledger.connectDrive(_driveFor(user),
         newAccount: previous != null && previous != user.id);
+    return user;
   }
 
-  DriveBackup _driveFor(GoogleSignInAccount user) =>
+  Future<void> disconnectGoogle() async {
+    // The ID stays, so reconnecting the same account keeps its backup history.
+    await _prefs!.remove(_emailKey);
+    google = null;
+    _androidAccount = null;
+    await ledger.connectDrive(null);
+    notifyListeners();
+    try {
+      await _sdkReady;
+      await GoogleSignIn.instance.signOut();
+    } catch (_) {
+      // Already disconnected here; ending the Google session is best effort.
+    }
+  }
+
+  static Future<GoogleUser> _whoIs(String token) async {
+    final response = await http.get(
+        Uri.https('openidconnect.googleapis.com', '/v1/userinfo'),
+        headers: {'Authorization': 'Bearer $token'});
+    if (response.statusCode != 200) {
+      throw StateError(
+          'Could not read your Google account (${response.statusCode}).');
+    }
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    return GoogleUser(data['sub'] as String, data['email'] as String);
+  }
+
+  Future<GoogleSignInAccount?> _android(bool interactive) async {
+    if (_androidAccount != null) return _androidAccount;
+    await _sdkReady;
+    _androidAccount =
+        await GoogleSignIn.instance.attemptLightweightAuthentication();
+    if (_androidAccount == null && interactive) {
+      _androidAccount = await GoogleSignIn.instance
+          .authenticate(scopeHint: const [DriveBackup.scope]);
+    }
+    return _androidAccount;
+  }
+
+  DriveBackup _driveFor(GoogleUser user) =>
       DriveBackup(user.id, user.email, (interactive) async {
         if (google?.id != user.id) {
           throw StateError('Google account changed.');
         }
-        final authorization = user.authorizationClient;
-        const scopes = [DriveBackup.scope];
-        final token = interactive
-            ? await authorization.authorizeScopes(scopes)
-            : await authorization.authorizationForScopes(scopes);
-        if (token == null) {
-          throw StateError('Allow Google Drive backup in Settings.');
+        await _sdkReady;
+        final GoogleSignInClientAuthorization? token;
+        if (kIsWeb) {
+          final client = GoogleSignIn.instance.authorizationClient;
+          token = interactive
+              ? await client.authorizeScopes(_webScopes)
+              : await client.authorizationForScopes(_webScopes);
+        } else {
+          final account = await _android(interactive);
+          if (account != null && account.id != user.id) {
+            _androidAccount = null;
+            throw StateError('Sign in with ${user.email} to back up.');
+          }
+          const scopes = [DriveBackup.scope];
+          token = account == null
+              ? null
+              : interactive
+                  ? await account.authorizationClient.authorizeScopes(scopes)
+                  : await account.authorizationClient
+                      .authorizationForScopes(scopes);
         }
+        if (token == null) throw const DriveNeedsTap();
         return {'Authorization': 'Bearer ${token.accessToken}'};
       },
-          clearToken: (token) => user.authorizationClient
+          clearToken: (token) => GoogleSignIn.instance.authorizationClient
               .clearAuthorizationToken(accessToken: token));
-
-  /// Native platforms only; the web uses Google's own rendered button.
-  Future<void> signInGoogle() => GoogleSignIn.instance.authenticate();
-
-  Future<void> disconnectGoogle() async {
-    await GoogleSignIn.instance.signOut();
-    await _disconnected();
-  }
-
-  Future<void> _disconnected() async {
-    if (google == null) return;
-    google = null;
-    await _prefs!.setBool(_googleKey, false);
-    await ledger?.connectDrive(null);
-    notifyListeners();
-  }
 }

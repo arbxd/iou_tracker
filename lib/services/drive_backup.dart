@@ -17,6 +17,14 @@ class DriveRevision {
   }
 }
 
+/// Google needs a tap before the app may use Drive again (on the web, after a
+/// reload or when the hour-long access token expires).
+class DriveNeedsTap implements Exception {
+  const DriveNeedsTap();
+  @override
+  String toString() => 'Tap to resume Google Drive backups.';
+}
+
 class DriveConflict implements Exception {
   DriveConflict(this.heads);
   final List<DriveRevision> heads;

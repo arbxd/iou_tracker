@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
+import '../../services/accounts.dart';
 import '../../services/ledger_controller.dart';
+import '../settings/backup_actions.dart';
 import '../../widgets/balance_card.dart';
 import '../../widgets/debt_tile.dart';
 import '../debts/add_debt_screen.dart';
@@ -79,6 +81,7 @@ class DashboardScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
 
+            if (ledger.isEmpty) const _RestoreCard(),
             if (ledger.loadError != null)
               Text('Refresh failed: ${ledger.loadError}'),
             if (recent.isEmpty)
@@ -103,9 +106,7 @@ class DashboardScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      ledger.drive == null
-                          ? 'Add a person and start tracking'
-                          : 'Add a person, or restore a backup in Settings → Google Drive',
+                      'Add a person and start tracking',
                       style: GoogleFonts.inter(
                         fontSize: 14,
                         color: Colors.grey.withValues(alpha: 0.7),
@@ -192,4 +193,55 @@ class _QuickAction extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Shown while the ledger is empty, for someone moving to a new device.
+class _RestoreCard extends StatelessWidget {
+  const _RestoreCard();
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: accounts,
+      builder: (context, _) => Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                border: Border.all(color: Theme.of(context).dividerColor),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Used IOU Tracker before?',
+                      style: GoogleFonts.inter(
+                          fontSize: 15, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text('Restore your people and transactions from a backup.',
+                      style:
+                          GoogleFonts.inter(fontSize: 13, color: Colors.grey)),
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    if (Accounts.supportsGoogle && accounts.google == null)
+                      FilledButton.tonalIcon(
+                        onPressed: () => BackupActions.turnOnGoogle(context),
+                        icon: const Icon(Icons.cloud_download_outlined),
+                        label: const Text('From Google Drive'),
+                      ),
+                    if (accounts.google != null)
+                      FilledButton.tonalIcon(
+                        onPressed: () => BackupActions.turnOnGoogle(context),
+                        icon: const Icon(Icons.cloud_download_outlined),
+                        label: const Text('Check Google Drive'),
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: () => BackupActions.import(context),
+                      icon: const Icon(Icons.file_open_outlined),
+                      label: const Text('From a backup file'),
+                    ),
+                  ]),
+                ],
+              ),
+            ),
+          ));
 }

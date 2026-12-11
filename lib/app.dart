@@ -3,31 +3,23 @@ import 'config/theme.dart';
 import 'services/accounts.dart';
 import 'services/ledger_controller.dart';
 import 'services/theme_controller.dart';
-import 'screens/auth/welcome_screen.dart';
 import 'screens/dashboard/home_shell.dart';
 
 class IOUTrackerApp extends StatelessWidget {
   const IOUTrackerApp({super.key});
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-      listenable: Listenable.merge([accounts, ThemeController.mode]),
-      builder: (context, _) {
-        final ledger = accounts.ledger;
-        final app = MaterialApp(
-            key: ObjectKey(ledger),
-            title: 'IOU Tracker',
-            debugShowCheckedModeBanner: false,
-            theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
-            themeMode: ThemeController.mode.value,
-            home: ledger == null
-                ? WelcomeScreen(accounts: accounts)
-                : const _LedgerHome());
-        // Above the navigator so pushed routes see the same ledger and updates.
-        return ledger == null
-            ? app
-            : LedgerScope(controller: ledger, child: app);
-      });
+  Widget build(BuildContext context) => ValueListenableBuilder(
+      valueListenable: ThemeController.mode,
+      // Above the navigator so pushed routes see the same ledger and updates.
+      builder: (context, mode, _) => LedgerScope(
+          controller: accounts.ledger,
+          child: MaterialApp(
+              title: 'IOU Tracker',
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              themeMode: mode,
+              home: const _LedgerHome())));
 }
 
 class _LedgerHome extends StatelessWidget {

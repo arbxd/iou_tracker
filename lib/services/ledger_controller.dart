@@ -21,6 +21,9 @@ class LedgerController extends ChangeNotifier {
   LedgerSnapshot? snapshot;
   String? loadError;
   String? backupMessage;
+
+  /// Automatic backups are paused until the user taps to resume them.
+  bool backupNeedsTap = false;
   Timer? _backupTimer;
   bool _closed = false;
   String get owner => store.owner;
@@ -85,6 +88,7 @@ class LedgerController extends ChangeNotifier {
         _drive?.close();
         _drive = next;
         backupMessage = null;
+        backupNeedsTap = false;
         if (newAccount) {
           await _lock.synchronized(() async {
             final s = snapshot;
@@ -105,6 +109,7 @@ class LedgerController extends ChangeNotifier {
         await backUp();
       } catch (e) {
         backupMessage = e.toString();
+        backupNeedsTap = e is DriveNeedsTap;
         _notify();
       }
     });
@@ -183,9 +188,22 @@ class LedgerController extends ChangeNotifier {
               LedgerSnapshot(latest.book, localVersion,
                   backedUpVersion: version));
           backupMessage = null;
+          backupNeedsTap = false;
           _notify();
         });
       });
+
+  /// Asks Google for access (call from a tap), then backs up.
+  Future<void> resumeBackup({Set<String>? reviewedHeads}) async {
+    final drive = _drive;
+    if (drive == null) throw StateError('Connect Google first.');
+    await drive.headers(true);
+    await backUp(reviewedHeads: reviewedHeads);
+  }
+
+  bool get isEmpty =>
+      snapshot == null ||
+      (snapshot!.book.people.isEmpty && snapshot!.book.entries.isEmpty);
 
   Future<void> restore(DriveRevision revision, String expected) =>
       _driveLock.synchronized(() async {

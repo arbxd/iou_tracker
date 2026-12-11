@@ -35,8 +35,9 @@ built with Flutter. Your ledger stays on your device, with optional private Goog
 | 👥 | **People** | Every contact gets an auto-calculated balance and a balance-history chart |
 | ✅ | **Repayments** | Record a payment against a person's running balance, or settle up in full |
 | ✏️ | **Transaction history** | Hold a transaction in Recent Activity or a person's history to edit or delete it; tapping opens details |
-| 📱 | **No account needed** | Choose *On this device* on the first screen. Everything is saved locally |
-| ☁️ | **Google Drive backup (Android & web)** | Connect Google on the first screen or later in Settings to back up to your own private Drive app folder, and restore on another device |
+| 📱 | **No account needed** | The app opens straight to your ledger, saved on your device |
+| ☁️ | **Google Drive backup (Android & web)** | One tap in Settings signs in and backs up automatically to your own private Drive app folder. On a new device, restore from the empty Dashboard |
+| 📤 | **Backup files** | No Google needed: export everything to a `.txt` file, optionally protected with a password (AES-256), and import it on any device. Also imports *Who Owes Me* backups; unprotected files use the same structure |
 | 🌗 | **Light & dark mode** | Follows your phone, or pick Light or Dark in Settings |
 
 ## 📸 Screenshots
@@ -90,9 +91,9 @@ Grab the latest Android build from the **[Releases page](https://github.com/arbx
 | `iou_tracker-vX.Y.Z-armeabi-v7a.apk` | ~17 MiB | Older 32-bit phones |
 | `iou_tracker-vX.Y.Z.apk` | ~54 MiB | Universal (ARM and x86-64) |
 
-Open the APK on your phone, allow **Install unknown apps** when Android asks, then choose how to keep your ledger. If you're updating, choose the same APK variant you installed previously.
+Open the APK on your phone, allow **Install unknown apps** when Android asks, then open it. If you're updating, choose the same APK variant you installed previously.
 
-**Google Drive backup availability:** Google OAuth is in testing, so Drive backup requires a registered test account. Everyone can use the app on their device without an account.
+Everyone can use the app on their device without an account. Google Drive backup is optional.
 
 ## 🛠 Tech stack
 
@@ -116,7 +117,7 @@ Without a Google client ID the app still builds and runs; it just offers on-devi
 
 **Google (Android and web):** In one Google Cloud project, enable the **Google Drive API**, configure the OAuth consent screen for `https://www.googleapis.com/auth/drive.appdata`, and create a **Web application** OAuth client. Add the exact web origins you serve (for development, `http://localhost:5173`). Also create an **Android** OAuth client in that project for `com.example.iou_tracker` and the SHA-1 of the certificate that signs the APK; register each debug/release signer you use. Add test users while the OAuth app is in testing. Both platforms use the **web client ID** in the build commands below.
 
-The ledger is always saved on the device first. After connecting Google, allow Drive access from **Settings → Google Drive**; while authorized, the app backs up after editing. **Find backups → Restore** opens an existing copy. Concurrent edits on different devices are detected before making a new current backup; the previous versions remain restorable. This is backup/restore, not live device-to-device sync. Disconnecting Google keeps the data on the device.
+The ledger is always saved on the device first. **Settings → Back up to Google Drive** signs in and grants Drive access in one flow, then backs up after every edit. On the web, Google's access token lasts about an hour and is not kept across reloads, so the app asks for one tap to resume backups. **Find backups → Restore** opens an existing copy. Concurrent edits on different devices are detected before making a new current backup; the previous versions remain restorable. This is backup/restore, not live device-to-device sync. Disconnecting Google keeps the data on the device.
 
 ### 3️⃣ Run it
 
@@ -164,6 +165,8 @@ lib/
 │   ├── accounts.dart                 # Start choice and optional Google connection
 │   ├── ledger_controller.dart        # Shared ledger, edits, balances and backups
 │   ├── local_ledger_store.dart       # On-device storage (Sembast / IndexedDB)
+│   ├── ledger_file.dart              # Backup file export/import (Who Owes Me structure)
+│   ├── backup_crypto.dart            # Optional password protection for backup files
 │   └── drive_backup.dart             # Private, versioned Google Drive backups
 ├── widgets/
 │   ├── google_connect.dart           # Google sign-in button and status

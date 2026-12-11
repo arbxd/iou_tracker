@@ -216,4 +216,29 @@ void main() {
     expect(fresh.book.people.values.single.userId, 'device');
     expect(fresh.book.people.values.single.name, 'Asha');
   });
+
+  test('when Google needs a tap, backups pause until the user resumes them',
+      () async {
+    var granted = false;
+    final db = await newDatabaseFactoryMemory().openDatabase('tap');
+    final ledger =
+        LedgerController(LocalLedgerStore('device', database: Future.value(db)),
+            drive: DriveBackup('123', email, (interactive) async {
+              if (interactive) granted = true;
+              if (!granted) throw const DriveNeedsTap();
+              return {'Authorization': 'Bearer test'};
+            }, client: MockClient(driveApi)));
+    addTearDown(() async {
+      ledger.dispose();
+      await db.close();
+    });
+    await ledger.refresh();
+    await ledger.addPerson(name: 'Asha', avatarColorIndex: 0);
+    await expectLater(ledger.backUp(), throwsA(isA<DriveNeedsTap>()));
+    expect(files, isEmpty);
+    await ledger.resumeBackup();
+    expect(files.length, 1);
+    expect(ledger.hasUnbackedChanges, isFalse);
+    expect(ledger.backupNeedsTap, isFalse);
+  });
 }
