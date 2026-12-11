@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
 import '../../services/ledger_controller.dart';
 import '../../models/expense_split.dart';
+import '../../models/person.dart';
 import '../../widgets/person_avatar.dart';
 import 'person_detail_screen.dart';
 import 'dart:math';
@@ -201,103 +202,9 @@ class _PeopleListScreenState extends State<PeopleListScreen> {
                       itemCount: filtered.length,
                       itemBuilder: (context, i) {
                         final person = filtered[i];
-                        final balance = balances[person.id]!;
-                        final hasBalance = balance != 0;
-
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: InkWell(
-                            onTap: () async {
-                              await Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      PersonDetailScreen(person: person),
-                                ),
-                              );
-                            },
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: Theme.of(context).cardColor,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: Colors.grey.withValues(alpha: 0.15),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  PersonAvatar(
-                                    initials: person.initials,
-                                    colorIndex: person.avatarColorIndex,
-                                  ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          person.name,
-                                          style: GoogleFonts.inter(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                        if (person.phone != null)
-                                          Text(
-                                            person.phone!,
-                                            style: GoogleFonts.inter(
-                                              fontSize: 13,
-                                              color: Colors.grey,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (hasBalance)
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      children: [
-                                        Text(
-                                          '${balance > 0 ? '+' : '-'}${formatPaise(balance.abs())}',
-                                          style: GoogleFonts.inter(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w700,
-                                            color: balance > 0
-                                                ? AppTheme.owedGreen
-                                                : AppTheme.oweRed,
-                                          ),
-                                        ),
-                                        Text(
-                                          balance > 0 ? 'owes you' : 'you owe',
-                                          style: GoogleFonts.inter(
-                                            fontSize: 11,
-                                            color: Colors.grey,
-                                          ),
-                                        ),
-                                      ],
-                                    )
-                                  else
-                                    Text(
-                                      'settled',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 13,
-                                        color: Colors.grey,
-                                      ),
-                                    ),
-                                  const SizedBox(width: 4),
-                                  const Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: Colors.grey,
-                                    size: 20,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        return _PersonTile(
+                          person: person,
+                          balance: balances[person.id]!,
                         );
                       },
                     ),
@@ -309,6 +216,108 @@ class _PeopleListScreenState extends State<PeopleListScreen> {
         heroTag: 'add_person',
         onPressed: _addPerson,
         child: const Icon(Icons.person_add_rounded, size: 24),
+      ),
+    );
+  }
+}
+
+/// One row of the People list. Its own widget so it reads the theme from its
+/// own context and repaints when the theme changes, even while its tab is
+/// offstage in the home shell's IndexedStack.
+class _PersonTile extends StatelessWidget {
+  const _PersonTile({required this.person, required this.balance});
+
+  final Person person;
+  final int balance;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Card(
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: Colors.grey.withValues(alpha: 0.15)),
+        ),
+        child: InkWell(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+                builder: (_) => PersonDetailScreen(person: person)),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                PersonAvatar(
+                  initials: person.initials,
+                  colorIndex: person.avatarColorIndex,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        person.name,
+                        style: GoogleFonts.inter(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                      if (person.phone != null)
+                        Text(
+                          person.phone!,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: Colors.grey,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (balance != 0)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${balance > 0 ? '+' : '-'}${formatPaise(balance.abs())}',
+                        style: GoogleFonts.inter(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: balance > 0
+                              ? AppTheme.owedGreen
+                              : AppTheme.oweRed,
+                        ),
+                      ),
+                      Text(
+                        balance > 0 ? 'owes you' : 'you owe',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Text(
+                    'settled',
+                    style: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
+                  ),
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Colors.grey,
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
