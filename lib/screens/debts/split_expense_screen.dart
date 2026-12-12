@@ -229,7 +229,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                   avatar: const PersonAvatar(
                       initials: 'Me', colorIndex: 0, size: 40),
                   name: 'Me',
-                  subtitle: 'My share is covered by me',
+                  subtitle: 'Include your own share',
                 ),
                 for (final person in people) ...[
                   const Divider(indent: 68),

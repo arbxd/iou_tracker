@@ -51,7 +51,7 @@ void main() {
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'Pizza');
     await tester.enterText(fields.at(1), '300');
-    await tester.tap(find.text('My share is covered by me'));
+    await tester.tap(find.text('Include your own share'));
     await tester.tap(find.text('Asha'));
     await tester.pump();
     // Me + Asha: each pays half.

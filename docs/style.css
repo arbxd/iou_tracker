@@ -1,7 +1,12 @@
 :root {
   color-scheme: light dark;
-  --accent: #6c5ce7;
+  --accent: #5845d6;
+  --link: #5845d6;
   --muted: #6b7280;
+}
+@media (prefers-color-scheme: dark) {
+  /* The app's dark-theme primary: readable on a dark page. */
+  :root { --link: #a99bff; --muted: #9ca3af; }
 }
 body {
   margin: 0;
@@ -16,7 +21,7 @@ h1 { margin-bottom: 4px; }
 .title { display: flex; align-items: center; gap: 14px; }
 .logo { width: 56px; height: 56px; border-radius: 23%; flex: none; }
 h2 { margin-top: 32px; font-size: 1.2rem; }
-a { color: var(--accent); }
+a { color: var(--link); }
 .lead { font-size: 1.15rem; margin-top: 0; }
 .muted { color: var(--muted); margin-top: 0; }
 .actions { display: flex; gap: 20px; align-items: center; margin: 24px 0; }

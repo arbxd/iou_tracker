@@ -1,5 +1,6 @@
 // Drives the demo web build (tool/screenshot_main.dart) in headless Chrome over CDP.
-// Chrome: --headless=new --remote-debugging-port=9333. Viewport 412x892 @ 2.625.
+// Chrome: --headless=new --remote-debugging-port=9333. Viewport from the plan
+// ("w", "h", "dpr"); README shots use 360x779 @ 1.5 (540x1169 PNGs).
 // usage: node tool/screenshot_flow.mjs <plan.json>
 // plan: {"url": "http://127.0.0.1:5173/?theme=light", "steps": [["wait",ms],["tap",x,y],
 //   ["move",x,y],["type","text"],["key","Backspace",n],["shot","out.png"]]}
@@ -12,7 +13,7 @@ let id = 0; const pending = new Map();
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); } };
 const send = (method, params = {}) => new Promise(r => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-await send('Emulation.setDeviceMetricsOverride', { width: 412, height: 892, deviceScaleFactor: 2.625, mobile: true });
+await send('Emulation.setDeviceMetricsOverride', { width: plan.w ?? 360, height: plan.h ?? 779, deviceScaleFactor: plan.dpr ?? 1.5, mobile: (plan.w ?? 360) < 700 });
 await send('Page.enable');
 await send('Page.navigate', { url: plan.url });
 for (const [op, ...a] of plan.steps) {

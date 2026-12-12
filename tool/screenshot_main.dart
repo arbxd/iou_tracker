@@ -5,6 +5,7 @@
 //   serve build/web, open /?theme=light (or dark)
 //   &screen=people|settings|person|history|add|repay|split|detail opens that
 //   screen directly (person/detail: Rahul and his latest transaction).
+//   &empty=1 starts with an empty ledger, for empty states.
 import 'package:material_ui/material_ui.dart';
 import 'package:iou_tracker/config/theme.dart';
 import 'package:iou_tracker/screens/dashboard/home_shell.dart';
@@ -90,6 +91,7 @@ void main() async {
     'light' => ThemeMode.light,
     _ => ThemeController.mode.value,
   };
+  final empty = Uri.base.queryParameters['empty'] == '1';
   final today = DateTime.now();
   final store = LocalLedgerStore(Accounts.deviceOwner);
   final current = await store.read();
@@ -97,7 +99,7 @@ void main() async {
       current.version,
       // Pizza night at 8:30 PM yesterday; the rest counts back from it.
       LedgerSnapshot(
-          demoLedger(DateTime(today.year, today.month, today.day - 1, 20, 30)),
+          empty ? Ledger() : demoLedger(DateTime(today.year, today.month, today.day - 1, 20, 30)),
           'demo-${DateTime.now().millisecondsSinceEpoch}'));
   await accounts.start();
   final screen = Uri.base.queryParameters['screen'];

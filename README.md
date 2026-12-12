@@ -31,10 +31,10 @@ built with Flutter. Your ledger stays on your device, with optional private Goog
 |:-:|---|---|
 | 💰 | **Debt tracking** | Record money you lent or borrowed, with a note, an optional date & time, and an optional due date |
 | 🍕 | **Expense splitting** | Split a bill between friends equally or with custom amounts, accurate to the paisa |
-| 📊 | **Dashboard** | Your net balance, who owes you, and who you owe, at a glance |
-| 👥 | **People** | Every contact gets an auto-calculated balance and a balance-history chart |
+| 📊 | **Dashboard** | Your net balance, who owes you and who you owe, overdue loans, and one-tap Add debt, Split, Repayment and Person |
+| 👥 | **People** | Every contact gets an auto-calculated balance and a balance-history chart; search and filter by who owes whom |
 | ✅ | **Repayments** | Record a payment against a person's running balance, or settle up in full |
-| ✏️ | **Transaction history** | Hold a transaction in Recent Activity or a person's history to edit or delete it; tapping opens details |
+| ✏️ | **Transaction history** | Search every transaction by name, note or amount, and filter by type, person or date range. Tap one for details, or hold it to edit or delete |
 | 📱 | **No account needed** | The app opens straight to your ledger, saved on your device |
 | ☁️ | **Google Drive backup (Android & web)** | One tap in Settings signs in and backs up automatically to your own private Drive app folder. On a new device, restore from the empty Dashboard |
 | 📤 | **Backup files** | No Google needed: export everything to a `.txt` file, optionally protected with a password (AES-256), and import it on any device. Also imports *Who Owes Me* backups; unprotected files use the same structure |
@@ -77,9 +77,11 @@ Clean Material 3 with the [Inter](https://fonts.google.com/specimen/Inter) typef
 
 | Colour | Hex | Used for |
 |:-:|:-:|---|
-| ![](https://img.shields.io/badge/-%20%20%20%20%20-6C5CE7?style=flat-square) | `#6C5CE7` | Primary / accents |
-| ![](https://img.shields.io/badge/-%20%20%20%20%20-00B894?style=flat-square) | `#00B894` | Money owed **to you** |
-| ![](https://img.shields.io/badge/-%20%20%20%20%20-FF6B6B?style=flat-square) | `#FF6B6B` | Money **you owe** |
+| ![](https://img.shields.io/badge/-%20%20%20%20%20-5845D6?style=flat-square) | `#5845D6` | Primary / accents |
+| ![](https://img.shields.io/badge/-%20%20%20%20%20-007A60?style=flat-square) | `#007A60` | Money owed **to you** |
+| ![](https://img.shields.io/badge/-%20%20%20%20%20-C93645?style=flat-square) | `#C93645` | Money **you owe** |
+
+These are the light-theme colours; dark mode uses lighter versions. Every text colour meets WCAG AA contrast, and amounts always carry a sign or a word as well, so colour is never the only cue. Layouts adapt from small phones to desktop (a side rail from 720 px wide) and to large system text.
 
 ## 📲 Download
 
@@ -206,13 +208,7 @@ The app uses **Indian Rupees (₹)** by default.
 <details>
 <summary>Want a different currency?</summary>
 
-Update the symbol in:
-
-- `lib/screens/debts/add_debt_screen.dart`: amount field prefix
-- `lib/screens/debts/split_expense_screen.dart` and `lib/models/expense_split.dart`: split amounts
-- `lib/widgets/balance_card.dart`: balance display
-- `lib/widgets/debt_tile.dart`: list amounts
-- `lib/screens/debts/debt_detail_screen.dart`: detail amounts
+Amounts are shown by `formatMoney` in `lib/utils/money_format.dart` (Indian digit grouping, e.g. ₹1,23,456). Change its default `symbol` and grouping there, and the `₹` prefix on the amount fields in `lib/screens/debts/add_debt_screen.dart` and `lib/screens/debts/split_expense_screen.dart`.
 
 </details>
 
