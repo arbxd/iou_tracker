@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:iou_tracker/models/expense_split.dart';
 import 'package:iou_tracker/utils/money_format.dart';
 
 void main() {

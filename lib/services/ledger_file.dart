@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:uuid/uuid.dart';
 
 import '../models/ledger.dart';
-import '../models/expense_split.dart';
+import '../utils/money_format.dart';
 import '../models/person.dart';
 
 /// Backup files use the "Who Owes Me" backup structure (version 2), so the

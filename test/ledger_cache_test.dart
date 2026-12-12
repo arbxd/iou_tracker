@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:iou_tracker/models/ledger.dart';
 import 'package:iou_tracker/models/person.dart';
 import 'package:iou_tracker/screens/history/transaction_history_screen.dart';
+import 'package:iou_tracker/utils/money_format.dart';
 
 Person person(String id) => Person(
   id: id,
@@ -78,5 +79,49 @@ void main() {
     expect(plainAmount(125050), '1250.50');
     expect(plainAmount(125005), '1250.05');
     expect(plainAmount(1), '0.01');
+  });
+
+  test('balance preview and reversals for new and edited entries', () {
+    final book = Ledger(
+      people: {'a': person('a'), 'b': person('b')},
+      entries: {'1': entry('1', 'a', 1000)},
+    );
+    LedgerEntry paid(String id, String who, int paise) => LedgerEntry(
+      id: id,
+      personId: who,
+      kind: EntryKind.received,
+      amountPaise: paise,
+      date: DateTime(2026, 2),
+    );
+    expect(book.balancesAfter(next: paid('n', 'a', 400)), {'a': 600});
+    expect(
+      book.reversals(next: paid('n', 'a', 1000)),
+      isEmpty,
+      reason: 'settling exactly is not a reversal',
+    );
+    expect(book.reversals(next: paid('n', 'a', 1500)), ['You owe a ₹5']);
+    expect(
+      book.reversals(next: paid('n', 'b', 100)),
+      isEmpty,
+      reason: 'b was settled, nothing to reverse',
+    );
+
+    // Editing: the old amount is taken out first, also across people.
+    final old = book.entries['1']!;
+    expect(book.balancesAfter(previous: old, next: entry('1', 'a', 300)), {
+      'a': 300,
+    });
+    expect(book.balancesAfter(previous: old, next: entry('1', 'b', 300)), {
+      'a': 0,
+      'b': 300,
+    });
+    expect(book.balances['a'], 1000, reason: 'preview changes nothing');
+  });
+
+  test('amount checks', () {
+    expect(amountProblem(0), 'Enter an amount');
+    expect(amountProblem(1), isNull);
+    expect(amountProblem(maxEntryPaise), isNull);
+    expect(amountProblem(maxEntryPaise + 1), startsWith('That is more than ₹'));
   });
 }

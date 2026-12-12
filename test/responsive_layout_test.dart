@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:iou_tracker/config/theme.dart';
-import 'package:iou_tracker/models/expense_split.dart';
+import 'package:iou_tracker/utils/money_format.dart';
 import 'package:iou_tracker/models/ledger.dart';
 import 'package:iou_tracker/models/person.dart';
 import 'package:iou_tracker/screens/dashboard/dashboard_screen.dart';

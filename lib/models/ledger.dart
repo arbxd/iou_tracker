@@ -1,6 +1,5 @@
 import 'dart:collection';
 
-import 'expense_split.dart';
 import '../utils/money_format.dart';
 import 'person.dart';
 
@@ -156,6 +155,29 @@ class Ledger {
     }
     return UnmodifiableMapView(totals);
   }();
+
+  /// The balances of everyone affected if [next] were saved in place of
+  /// [previous] (an edit), or added when [previous] is null. Nothing is
+  /// changed.
+  Map<String, int> balancesAfter({LedgerEntry? previous, LedgerEntry? next}) {
+    final after = <String, int>{};
+    void apply(String personId, int delta) =>
+        after[personId] = (after[personId] ?? balances[personId] ?? 0) + delta;
+    if (previous != null) apply(previous.personId, -previous.signedPaise);
+    if (next != null) apply(next.personId, next.signedPaise);
+    return after;
+  }
+
+  /// The people whose balance would switch sides (they owed you and now you
+  /// owe them, or the reverse) if [next] replaced [previous], described as
+  /// they would read afterwards.
+  List<String> reversals({LedgerEntry? previous, LedgerEntry? next}) => [
+    for (final e in balancesAfter(previous: previous, next: next).entries)
+      if ((balances[e.key] ?? 0) != 0 &&
+          e.value != 0 &&
+          (balances[e.key] ?? 0).sign != e.value.sign)
+        describeBalance(people[e.key]?.name ?? '', e.value),
+  ];
 
   static String describeBalance(String name, int paise) {
     if (paise == 0) return 'Settled';

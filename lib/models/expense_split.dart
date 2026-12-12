@@ -1,7 +1,5 @@
 import '../utils/money_format.dart';
 
-const maxEntryPaise = 999999999999;
-
 class ExpenseSplit {
   /// Key for the user's own share. It counts towards the total but nobody
   /// owes it, so no ledger entry is made for it.
@@ -74,20 +72,4 @@ class ExpenseSplit {
       throw FormatException('Shares must add up to ${formatMoney(totalPaise)}');
     }
   }
-}
-
-final _amountPattern = RegExp(r'^(\d*)(?:\.(\d{0,2}))?$');
-
-int parsePaise(String text) {
-  final match = _amountPattern.firstMatch(text.trim());
-  if (match == null) return 0;
-  final fraction = (match[2] ?? '').padRight(2, '0');
-  final value = int.tryParse('${match[1]}$fraction') ?? 0;
-  return value >= 0 && value <= 9007199254740991 ? value : 0;
-}
-
-String formatPaise(int paise, {String symbol = '₹'}) {
-  final absolute = paise.abs();
-  final fraction = (absolute % 100).toString().padLeft(2, '0');
-  return '${paise < 0 ? '-' : ''}$symbol${absolute ~/ 100}.$fraction';
 }

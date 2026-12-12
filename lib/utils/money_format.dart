@@ -1,8 +1,18 @@
-/// Display formatting for money. Integer paise in, text out: no floating
-/// point anywhere. Input parsing ([parsePaise]) and the plain decimal form
-/// used to prefill amount fields ([formatPaise]) stay in expense_split.dart;
-/// backups store integer paise and never go through this file.
+/// Money in integer paise, with no floating point anywhere: parsing what
+/// people type ([parsePaise]), checking it ([amountProblem]), the plain form
+/// used to prefill fields ([formatPaise]) and display text ([formatMoney]).
+/// Backups store integer paise and never go through this file.
 library;
+
+/// The largest single transaction: ₹9,99,99,99,999.99.
+const maxEntryPaise = 999999999999;
+
+/// Why [paise] cannot be saved as one transaction, or null when it can.
+String? amountProblem(int paise) => paise <= 0
+    ? 'Enter an amount'
+    : paise > maxEntryPaise
+    ? 'That is more than ${formatMoney(maxEntryPaise)}'
+    : null;
 
 /// Formats [paise] in Indian rupees with Indian digit grouping.
 ///
@@ -33,4 +43,23 @@ String _groupIndian(int value) {
     groups.insert(0, head.substring(end - 2 < 0 ? 0 : end - 2, end));
   }
   return '${groups.join(',')},$tail';
+}
+
+final _amountPattern = RegExp(r'^(\d*)(?:\.(\d{0,2}))?$');
+
+/// Parses an amount as typed ("12", "12.5", ".50") into paise; 0 when
+/// it is not a valid amount.
+int parsePaise(String text) {
+  final match = _amountPattern.firstMatch(text.trim());
+  if (match == null) return 0;
+  final fraction = (match[2] ?? '').padRight(2, '0');
+  final value = int.tryParse('${match[1]}$fraction') ?? 0;
+  return value >= 0 && value <= 9007199254740991 ? value : 0;
+}
+
+/// The plain form used to prefill amount fields: "1250.50".
+String formatPaise(int paise, {String symbol = '₹'}) {
+  final absolute = paise.abs();
+  final fraction = (absolute % 100).toString().padLeft(2, '0');
+  return '${paise < 0 ? '-' : ''}$symbol${absolute ~/ 100}.$fraction';
 }

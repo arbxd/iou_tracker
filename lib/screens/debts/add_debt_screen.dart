@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../config/theme.dart';
-import '../../models/expense_split.dart';
 import '../../models/ledger.dart';
 import '../../models/person.dart';
 import '../../services/ledger_controller.dart';
@@ -167,15 +166,34 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
     });
   }
 
+  /// The entry the form describes now, or null while it is incomplete.
+  LedgerEntry? _draft({required String id, required int amount}) {
+    final person = _selectedPerson;
+    if (person == null || amountProblem(amount) != null) return null;
+    final note = _descController.text.trim();
+    return LedgerEntry(
+      id: id,
+      personId: person.id,
+      amountPaise: amount,
+      kind: _kind,
+      note: note.isEmpty ? null : note,
+      date: _when ?? DateTime.now(),
+      dueDate: _repayment ? null : _dueDate,
+      splitGroupId: widget.entry?.splitGroupId,
+    );
+  }
+
   /// The selected person's balance after saving, or null when unknown.
   int? _balanceAfter(Ledger book) {
-    final person = _selectedPerson;
-    final amount = parsePaise(_amountController.text);
-    if (person == null || amount <= 0) return null;
-    var balance = book.balances[person.id] ?? 0;
-    final old = widget.entry;
-    if (old != null && old.personId == person.id) balance -= old.signedPaise;
-    return balance + _kind.sign * amount;
+    final next = _draft(
+      id: widget.entry?.id ?? '',
+      amount: parsePaise(_amountController.text),
+    );
+    if (next == null) return null;
+    return book.balancesAfter(
+      previous: widget.entry,
+      next: next,
+    )[next.personId];
   }
 
   Future<void> _submit() async {
@@ -183,11 +201,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
     final amount = parsePaise(_amountController.text);
     setState(() {
       _personError = _selectedPerson == null ? 'Choose a person' : null;
-      _amountError = amount <= 0
-          ? 'Enter an amount'
-          : amount > maxEntryPaise
-          ? 'That is more than ${formatMoney(maxEntryPaise)}'
-          : null;
+      _amountError = amountProblem(amount);
     });
     if (_personError != null || _amountError != null) return;
 
@@ -195,30 +209,13 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
       final ledger = LedgerScope.read(context);
       final person = _selectedPerson!;
       final old = widget.entry;
-      final reversals = <String>[];
-      if (_repayment) {
-        final changes = {person.id: _kind.sign * amount};
-        if (old != null) {
-          changes.update(
-            old.personId,
-            (v) => v - old.signedPaise,
-            ifAbsent: () => -old.signedPaise,
-          );
-        }
-        final balances = ledger.book.balances;
-        for (final delta in changes.entries) {
-          final before = balances[delta.key] ?? 0;
-          final after = before + delta.value;
-          if (before != 0 && after != 0 && before.sign != after.sign) {
-            reversals.add(
-              Ledger.describeBalance(
-                ledger.book.people[delta.key]!.name,
-                after,
-              ),
-            );
-          }
-        }
-      }
+      final entry = _draft(
+        id: old?.id ?? LedgerController.uuid.v4(),
+        amount: amount,
+      )!;
+      final reversals = _repayment
+          ? ledger.book.reversals(previous: old, next: entry)
+          : const <String>[];
       if (reversals.isNotEmpty) {
         final ok = await showDialog<bool>(
           context: context,
@@ -243,20 +240,8 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
         if (ok != true || !mounted) return;
       }
       setState(() => _isLoading = true);
-      final id = old?.id ?? LedgerController.uuid.v4();
-      final note = _descController.text.trim();
-      final entry = LedgerEntry(
-        id: id,
-        personId: person.id,
-        amountPaise: amount,
-        kind: _kind,
-        note: note.isEmpty ? null : note,
-        date: _when ?? DateTime.now(),
-        dueDate: _repayment ? null : _dueDate,
-        splitGroupId: old?.splitGroupId,
-      );
       await ledger.change((book) {
-        book.entries[id] = entry;
+        book.entries[entry.id] = entry;
       }, expected: old != null || _repayment ? _version : null);
       if (!mounted) return;
       HapticFeedback.lightImpact();
