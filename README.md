@@ -162,6 +162,14 @@ flutter test
 dart test --platform chrome test/ledger_web_test.dart  # IndexedDB persistence
 ```
 
+```bash
+dart format --output=none --set-exit-if-changed lib test tool benchmark
+flutter analyze
+flutter test benchmark/ledger_benchmark_test.dart --reporter expanded  # timings, see benchmark/README.md
+```
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the formatting check, analysis, all tests, the Chrome storage test, a web release build and an Android debug build on every push and pull request. It needs no secrets or repository settings: builds run without Google sign-in, the APK is signed with Flutter's debug key, and nothing is published. Release builds stay manual (see above).
+
 ## 📁 Project structure
 
 <details>
