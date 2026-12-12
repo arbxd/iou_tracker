@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import '../../utils/money_format.dart';
 import 'package:intl/intl.dart';
 import '../../models/ledger.dart';
-import '../../models/expense_split.dart';
 import '../../services/ledger_controller.dart';
 import 'add_debt_screen.dart';
 
@@ -27,7 +27,7 @@ Future<bool> applyEntryAction(
       builder: (ctx) => AlertDialog(
               title: const Text('Delete transaction?'),
               content: Text(
-                  'Delete ${entry.kind.label.toLowerCase()} · ${formatPaise(entry.amountPaise)} for $name?'
+                  'Delete ${entry.kind.label.toLowerCase()} · ${formatMoney(entry.amountPaise)} for $name?'
                   '${entry.splitGroupId == null ? '' : ' Only this split share will be removed.'}\n\nBalance afterwards: ${Ledger.describeBalance(name, after)}.'),
               actions: [
                 TextButton(
@@ -83,7 +83,7 @@ class DebtDetailScreen extends StatelessWidget {
         body: ListView(padding: const EdgeInsets.all(20), children: [
           Text(person.name, style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 12),
-          Text(formatPaise(entry.amountPaise),
+          Text(formatMoney(entry.amountPaise),
               style: Theme.of(context).textTheme.headlineLarge),
           Text(
               '${entry.kind.label}${entry.splitGroupId == null ? '' : ' · Split share'}'),

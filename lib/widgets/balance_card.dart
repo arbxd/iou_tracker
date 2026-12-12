@@ -1,159 +1,157 @@
 import 'package:material_ui/material_ui.dart';
-import '../config/theme.dart';
-import '../models/expense_split.dart';
 
+import '../config/theme.dart';
+import '../utils/money_format.dart';
+
+/// Net balance with the two totals behind it. Direction is spelled out in
+/// words and arrows, never only by colour.
 class BalanceCard extends StatelessWidget {
   final int owedToYouPaise;
   final int youOwePaise;
-  final String currencySymbol;
 
   const BalanceCard({
     super.key,
     required this.owedToYouPaise,
     required this.youOwePaise,
-    this.currencySymbol = '₹',
   });
 
   int get net => owedToYouPaise - youOwePaise;
 
+  String get _summary => net > 0
+      ? 'You are owed overall'
+      : net < 0
+      ? 'You owe overall'
+      : owedToYouPaise == 0
+      ? 'All settled up'
+      : 'Balances offset overall';
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? [const Color(0xFF1E1E3A), const Color(0xFF2D1B69)]
-              : [AppTheme.primary, AppTheme.primaryDark],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    final colors = context.appColors;
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return Semantics(
+      container: true,
+      label:
+          'Net balance ${formatMoney(net, signed: true)}. $_summary. '
+          'Owed to you ${formatMoney(owedToYouPaise)}. '
+          'You owe ${formatMoney(youOwePaise)}.',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+        decoration: BoxDecoration(
+          color: colors.hero,
+          borderRadius: BorderRadius.circular(Ui.radius + 4),
         ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppTheme.primary.withValues(alpha: isDark ? 0.2 : 0.3),
-            blurRadius: 24,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Text(
-            'Net Balance',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: Colors.white.withValues(alpha: 0.7),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Net balance',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: colors.onHeroMuted,
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${net >= 0 ? '+' : ''}${formatPaise(net, symbol: currencySymbol)}',
-            style: const TextStyle(
-              fontSize: 36,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
+            const SizedBox(height: 2),
+            // Very large amounts shrink rather than wrap or clip.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                formatMoney(net, signed: true),
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 34,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                  color: colors.onHero,
+                  fontFeatures: Ui.tabular,
+                ),
+              ),
             ),
-          ),
-          Text(
-            net > 0
-                ? 'You are owed overall'
-                : net < 0
-                    ? 'You owe overall'
-                    : owedToYouPaise == 0
-                        ? 'All settled up!'
-                        : 'Balances offset overall',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: Colors.white.withValues(alpha: 0.6),
+            Text(
+              _summary,
+              style: TextStyle(fontSize: 13, color: colors.onHeroMuted),
             ),
-          ),
-          const SizedBox(height: 20),
-          Container(
-            height: 1,
-            color: Colors.white.withValues(alpha: 0.15),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: _StatColumn(
+            const SizedBox(height: 14),
+            Divider(color: colors.onHero.withValues(alpha: 0.18)),
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final owed = _Stat(
                   label: 'Owed to you',
                   amount: owedToYouPaise,
-                  color: AppTheme.owedGreen,
-                  icon: Icons.arrow_downward_rounded,
-                  currencySymbol: currencySymbol,
-                ),
-              ),
-              Container(
-                width: 1,
-                height: 40,
-                color: Colors.white.withValues(alpha: 0.15),
-              ),
-              Expanded(
-                child: _StatColumn(
+                  icon: Icons.south_west_rounded,
+                );
+                final owe = _Stat(
                   label: 'You owe',
                   amount: youOwePaise,
-                  color: AppTheme.oweRed,
-                  icon: Icons.arrow_upward_rounded,
-                  currencySymbol: currencySymbol,
-                ),
-              ),
-            ],
-          ),
-        ],
+                  icon: Icons.north_east_rounded,
+                );
+                // Side by side needs about 300 logical px at 100% text.
+                if (constraints.maxWidth / textScale >= 300) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: owed),
+                      const SizedBox(width: 16),
+                      Expanded(child: owe),
+                    ],
+                  );
+                }
+                return Column(
+                  children: [owed, const SizedBox(height: 10), owe],
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _StatColumn extends StatelessWidget {
+class _Stat extends StatelessWidget {
   final String label;
   final int amount;
-  final Color color;
   final IconData icon;
-  final String currencySymbol;
 
-  const _StatColumn({
-    required this.label,
-    required this.amount,
-    required this.color,
-    required this.icon,
-    required this.currencySymbol,
-  });
+  const _Stat({required this.label, required this.amount, required this.icon});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    final colors = context.appColors;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: Colors.white.withValues(alpha: 0.6),
-              ),
-            ),
-          ],
+        Container(
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: colors.onHero.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 16, color: colors.onHero),
         ),
-        const SizedBox(height: 4),
-        Text(
-          formatPaise(amount, symbol: currencySymbol),
-          style: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(fontSize: 12, color: colors.onHeroMuted),
+              ),
+              Text(
+                formatMoney(amount),
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: colors.onHero,
+                  fontFeatures: Ui.tabular,
+                ),
+              ),
+            ],
           ),
         ),
       ],

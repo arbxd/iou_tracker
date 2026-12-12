@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+
+import '../../utils/money_format.dart';
+
 import 'package:flutter/services.dart';
-import '../../config/theme.dart';
+
 import '../../models/expense_split.dart';
 import '../../services/ledger_controller.dart';
 import '../../widgets/person_avatar.dart';
@@ -33,8 +36,11 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
 
   ExpenseSplit get _split {
     if (_equalSplit) {
-      return ExpenseSplit.equal(_amountController.text, _selectedIds,
-          includeMe: _includeMe);
+      return ExpenseSplit.equal(
+        _amountController.text,
+        _selectedIds,
+        includeMe: _includeMe,
+      );
     }
     return ExpenseSplit.custom(_amountController.text, {
       if (_includeMe)
@@ -121,9 +127,10 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
               hintText: '0',
               prefixIcon: Padding(
                 padding: EdgeInsets.only(left: 16, top: 12),
-                child: Text('₹',
-                    style:
-                        TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+                child: Text(
+                  '₹',
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+                ),
               ),
             ),
             onChanged: (_) => setState(() {}),
@@ -147,9 +154,11 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                 onSelectionChanged: (v) =>
                     setState(() => _equalSplit = v.first),
                 style: SegmentedButton.styleFrom(
-                  selectedBackgroundColor:
-                      AppTheme.primary.withValues(alpha: 0.1),
-                  selectedForegroundColor: AppTheme.primary,
+                  selectedBackgroundColor: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: 0.1),
+                  selectedForegroundColor: Theme.of(context)
+                      .colorScheme
+                      .primary,
                 ),
               ),
             ],
@@ -169,17 +178,24 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
               decoration: BoxDecoration(
                 color: Theme.of(context).cardColor,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.withValues(alpha: 0.15)),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant
+                      .withValues(alpha: 0.15),
+                ),
               ),
-              child: const Column(
+              child: Column(
                 children: [
-                  Icon(Icons.people_outline, size: 40, color: Colors.grey),
-                  SizedBox(height: 8),
+                  Icon(
+                    Icons.people_outline,
+                    size: 40,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: 8),
                   Text(
                     'Add people first from the People tab',
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -191,8 +207,11 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
               id: ExpenseSplit.me,
               selected: _includeMe,
               split: split,
-              avatar:
-                  const PersonAvatar(initials: 'Me', colorIndex: 0, size: 40),
+              avatar: const PersonAvatar(
+                initials: 'Me',
+                colorIndex: 0,
+                size: 40,
+              ),
               name: 'Me',
               subtitle: 'My share is covered by me',
               onTap: () => setState(() {
@@ -228,27 +247,33 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppTheme.accent.withValues(alpha: 0.06),
+                color: Theme.of(context).colorScheme.secondary
+                    .withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(12),
-                border:
-                    Border.all(color: AppTheme.accent.withValues(alpha: 0.2)),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.secondary
+                      .withValues(alpha: 0.2),
+                ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline,
-                      size: 18, color: AppTheme.accent),
+                  Icon(
+                    Icons.info_outline,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.secondary,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _equalSplit
-                          ? '${formatPaise(split.totalPaise)} split between '
-                              '${split.sharesInPaise.length} people'
-                              '${split.includesMe ? ' · you pay ${formatPaise(split.myPaise)}' : ''}'
-                          : 'Assigned ${formatPaise(split.allocatedPaise)} of ${formatPaise(split.totalPaise)}',
-                      style: const TextStyle(
+                          ? '${formatMoney(split.totalPaise)} split between '
+                                '${split.sharesInPaise.length} people'
+                                '${split.includesMe ? ' · you pay ${formatMoney(split.myPaise)}' : ''}'
+                          : 'Assigned ${formatMoney(split.allocatedPaise)} of ${formatMoney(split.totalPaise)}',
+                      style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
-                        color: AppTheme.accent,
+                        color: Theme.of(context).colorScheme.secondary,
                       ),
                     ),
                   ),
@@ -277,7 +302,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                   : const Icon(Icons.call_split_rounded),
               label: Text(_isLoading ? 'Splitting...' : 'Split Expense'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppTheme.accent,
+                backgroundColor: Theme.of(context).colorScheme.secondary,
               ),
             ),
           ),
@@ -307,13 +332,14 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: selected
-                ? AppTheme.primary.withValues(alpha: 0.06)
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.06)
                 : Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
-                  ? AppTheme.primary.withValues(alpha: 0.4)
-                  : Colors.grey.withValues(alpha: 0.15),
+                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.4)
+                  : Theme.of(context).colorScheme.onSurfaceVariant
+                        .withValues(alpha: 0.15),
               width: selected ? 1.5 : 1,
             ),
           ),
@@ -335,8 +361,10 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                     if (subtitle != null)
                       Text(
                         subtitle,
-                        style:
-                            const TextStyle(fontSize: 12, color: Colors.grey),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
                       ),
                   ],
                 ),
@@ -346,11 +374,11 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                   split.totalPaise > 0 &&
                   share != null)
                 Text(
-                  formatPaise(share),
-                  style: const TextStyle(
+                  formatMoney(share),
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: AppTheme.primary,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 ),
               if (selected && !_equalSplit)
@@ -358,21 +386,29 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                   width: 100,
                   child: TextField(
                     controller: _customAmounts.putIfAbsent(
-                        id, TextEditingController.new),
+                      id,
+                      TextEditingController.new,
+                    ),
                     onChanged: (_) => setState(() {}),
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(
-                          RegExp(r'^\d*\.?\d{0,2}')),
+                        RegExp(r'^\d*\.?\d{0,2}'),
+                      ),
                     ],
                     style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w600),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                     decoration: const InputDecoration(
                       hintText: '₹0',
                       isDense: true,
-                      contentPadding:
-                          EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
                     ),
                   ),
                 ),
@@ -380,8 +416,9 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
               Icon(
                 selected ? Icons.check_circle_rounded : Icons.circle_outlined,
                 color: selected
-                    ? AppTheme.primary
-                    : Colors.grey.withValues(alpha: 0.4),
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).colorScheme.onSurfaceVariant
+                          .withValues(alpha: 0.4),
                 size: 24,
               ),
             ],

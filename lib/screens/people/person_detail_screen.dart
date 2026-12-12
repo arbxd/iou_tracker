@@ -1,36 +1,48 @@
-import 'dart:math';
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
+
 import '../../config/theme.dart';
-import '../../models/expense_split.dart';
 import '../../models/ledger.dart';
 import '../../models/person.dart';
 import '../../services/ledger_controller.dart';
+import '../../utils/money_format.dart';
+import '../../widgets/balance_chart.dart';
 import '../../widgets/debt_tile.dart';
 import '../../widgets/person_avatar.dart';
+import '../../widgets/ui_kit.dart';
 import '../debts/add_debt_screen.dart';
 
 class PersonDetailScreen extends StatelessWidget {
   const PersonDetailScreen({super.key, required this.person});
   final Person person;
 
-  Future<void> _delete(BuildContext context) async {
+  Future<void> _delete(BuildContext context, int count, int balance) async {
     final ledger = LedgerScope.read(context);
     final version = ledger.snapshot!.version;
     final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-                title: const Text('Delete person?'),
-                content: Text(
-                    'Delete ${person.name} and their entire transaction history?'),
-                actions: [
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('Cancel')),
-                  TextButton(
-                      onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('Delete'))
-                ]));
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${person.name}?'),
+        content: Text(
+          'This deletes ${person.name} and $count '
+          'transaction${count == 1 ? '' : 's'}.'
+          '${balance == 0 ? '' : ' The open balance (${Ledger.describeBalance(person.name, balance)}) will be lost.'}'
+          ' This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
     if (ok != true || !context.mounted) return;
     try {
       await ledger.change((book) {
@@ -49,125 +61,160 @@ class PersonDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ledger = LedgerScope.of(context);
-    if (!ledger.book.people.containsKey(person.id)) {
+    final current = ledger.book.people[person.id];
+    if (current == null) {
       return Scaffold(
-          appBar: AppBar(), body: const Center(child: Text('Person removed')));
+        appBar: AppBar(),
+        body: const EmptyState(
+          icon: Icons.person_off_outlined,
+          title: 'Person removed',
+        ),
+      );
     }
-    final history = ledger.book.history(person.id);
-    final balance = ledger.book.balances[person.id] ?? 0;
+    final history = ledger.book.history(current.id);
+    final balance = ledger.book.balances[current.id] ?? 0;
+    final scheme = Theme.of(context).colorScheme;
+    final colors = context.appColors;
     void add({bool repayment = false, bool settle = false}) => Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => AddDebtScreen(
-                preselectedPerson: person,
-                repayment: repayment,
-                settle: settle)));
-    return Scaffold(
-        appBar: AppBar(title: Text(person.name), actions: [
-          PopupMenuButton(
-              itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'delete', child: Text('Delete person'))
-                  ],
-              onSelected: (_) => _delete(context)),
-        ]),
-        floatingActionButton: FloatingActionButton.extended(
-            heroTag: 'add_debt_person',
-            onPressed: add,
-            icon: const Icon(Icons.add),
-            label: const Text('Add Debt')),
-        body: RefreshIndicator(
-            onRefresh: ledger.refresh,
-            child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 96),
-                itemCount: history.length + 1,
-                itemBuilder: (context, i) {
-                  if (i > 0) {
-                    return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: DebtTile(entry: history[i - 1]));
-                  }
-                  return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: PersonAvatar(
-                                initials: person.initials,
-                                colorIndex: person.avatarColorIndex),
-                            title: Text(
-                                Ledger.describeBalance(person.name, balance),
-                                style: Theme.of(context).textTheme.titleLarge),
-                            subtitle: person.phone == null
-                                ? null
-                                : Text(person.phone!)),
-                        if (balance != 0)
-                          Wrap(spacing: 8, children: [
-                            FilledButton.icon(
-                                onPressed: () => add(repayment: true),
-                                icon: const Icon(Icons.payments_outlined),
-                                label: const Text('Record repayment')),
-                            TextButton(
-                                onPressed: () =>
-                                    add(repayment: true, settle: true),
-                                child: const Text('Settle up'))
-                          ]),
-                        if (history.isNotEmpty)
-                          _BalanceHistory(history: history),
-                        Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Text('Transactions (${history.length})',
-                                style:
-                                    Theme.of(context).textTheme.titleMedium)),
-                        if (history.isEmpty) const Text('No transactions yet.'),
-                      ]);
-                })));
-  }
-}
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddDebtScreen(
+          preselectedPerson: current,
+          repayment: repayment,
+          settle: settle,
+        ),
+      ),
+    );
 
-class _BalanceHistory extends StatelessWidget {
-  const _BalanceHistory({required this.history});
-  final List<LedgerEntry> history;
-  @override
-  Widget build(BuildContext context) {
-    var running = 0;
-    final points = [
-      for (final e in history.reversed)
-        (date: e.date, balance: running += e.signedPaise)
-    ];
-    final peak = points.fold(1, (v, p) => max(v, p.balance.abs()));
-    final date = DateFormat('d MMM, h:mm a');
-    return Card(
-        child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(children: [
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                const Text('Balance History'),
-                Text(formatPaise(running))
-              ]),
-              const SizedBox(height: 10),
-              SizedBox(
-                  height: 72,
-                  child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        for (final p in points)
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(current.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'delete', child: Text('Delete person')),
+            ],
+            onSelected: (_) => _delete(context, history.length, balance),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'add_debt_person',
+        onPressed: add,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Add debt'),
+      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final insets = pageInsets(constraints.maxWidth, top: 8, bottom: 96);
+          return RefreshIndicator(
+            onRefresh: ledger.refresh,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    insets.left,
+                    insets.top,
+                    insets.right,
+                    0,
+                  ),
+                  sliver: SliverList.list(
+                    children: [
+                      Row(
+                        children: [
+                          PersonAvatar(
+                            initials: current.initials,
+                            colorIndex: current.avatarColorIndex,
+                            size: 52,
+                          ),
+                          const SizedBox(width: 14),
                           Expanded(
-                              child: Tooltip(
-                                  message:
-                                      '${date.format(p.date)}: ${formatPaise(p.balance)}',
-                                  child: Container(
-                                      height:
-                                          max(2, 72 * p.balance.abs() / peak),
-                                      margin: const EdgeInsets.symmetric(
-                                          horizontal: 0.5),
-                                      color: p.balance < 0
-                                          ? AppTheme.oweRed
-                                          : AppTheme.owedGreen)))
-                      ])),
-              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Text(DateFormat.MMMd().format(points.first.date)),
-                Text(DateFormat.MMMd().format(points.last.date))
-              ]),
-            ])));
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  Ledger.describeBalance(current.name, balance),
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                    color: colors.forBalance(balance, scheme),
+                                    fontFeatures: Ui.tabular,
+                                  ),
+                                ),
+                                if (current.phone != null)
+                                  Text(
+                                    current.phone!,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (balance != 0) ...[
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton.icon(
+                              onPressed: () => add(repayment: true),
+                              icon: const Icon(Icons.payments_outlined),
+                              label: const Text('Record repayment'),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: () =>
+                                  add(repayment: true, settle: true),
+                              icon: const Icon(Icons.done_all_rounded),
+                              label: Text(
+                                'Settle up · ${formatMoney(balance.abs())}',
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (history.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        BalanceChart(history: history),
+                      ],
+                      SectionHeader('Transactions (${history.length})'),
+                      if (history.isEmpty)
+                        const EmptyState(
+                          icon: Icons.receipt_long_outlined,
+                          title: 'No transactions yet',
+                          message:
+                              'Tap Add debt to record what you lent or '
+                              'borrowed.',
+                        ),
+                    ],
+                  ),
+                ),
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    insets.left,
+                    0,
+                    insets.right,
+                    insets.bottom,
+                  ),
+                  sliver: SliverList.builder(
+                    itemCount: history.length,
+                    itemBuilder: (context, i) => GroupedRow(
+                      first: i == 0,
+                      last: i == history.length - 1,
+                      child: DebtTile(entry: history[i]),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
   }
 }

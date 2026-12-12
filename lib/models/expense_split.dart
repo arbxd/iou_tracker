@@ -1,3 +1,4 @@
+import '../utils/money_format.dart';
 const maxEntryPaise = 999999999999;
 
 class ExpenseSplit {
@@ -63,7 +64,7 @@ class ExpenseSplit {
           'A share exceeds the maximum transaction amount.');
     }
     if (allocatedPaise != totalPaise) {
-      throw FormatException('Shares must add up to ${formatPaise(totalPaise)}');
+      throw FormatException('Shares must add up to ${formatMoney(totalPaise)}');
     }
   }
 }

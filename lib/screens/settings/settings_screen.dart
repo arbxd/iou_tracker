@@ -1,8 +1,14 @@
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../config/app_info.dart';
 import '../../config/theme.dart';
 import '../../services/accounts.dart';
 import '../../services/ledger_controller.dart';
 import '../../services/theme_controller.dart';
+import '../../widgets/debt_tile.dart';
+import '../../widgets/ui_kit.dart';
 import 'backup_actions.dart';
 import 'drive_settings_screen.dart';
 
@@ -15,9 +21,10 @@ class SettingsScreen extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         title: const Text('Turn off Google backup?'),
         content: Text(
-            'Your data stays on this device and your Drive backups are kept. '
-            'Changes stop backing up until you turn it on again.'
-            '${ledger.hasUnbackedChanges ? '\n\nRecent changes are not backed up yet.' : ''}'),
+          'Your data stays on this device and your Drive backups are kept. '
+          'Changes stop backing up until you turn it on again.'
+          '${ledger.hasUnbackedChanges ? '\n\nRecent changes are not backed up yet.' : ''}',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -25,7 +32,9 @@ class SettingsScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(foregroundColor: AppTheme.oweRed),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.error,
+            ),
             child: const Text('Turn off'),
           ),
         ],
@@ -38,89 +47,192 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final ledger = LedgerScope.of(context);
     return ListenableBuilder(
-        listenable: accounts, builder: (context, _) => _build(context, ledger));
+      listenable: accounts,
+      builder: (context, _) => _build(context, ledger),
+    );
   }
 
   Widget _build(BuildContext context, LedgerController ledger) {
     final google = accounts.google;
-    final status = google == null
-        ? 'Saved on this device'
+    final scheme = Theme.of(context).colorScheme;
+    final colors = context.appColors;
+    final last = ledger.lastBackupAt;
+    final lastText = last == null ? null : 'Last backup ${_relative(last)}';
+
+    // Status: what is true right now, in one line, and what to do about it.
+    final (
+      IconData icon,
+      Color tint,
+      String title,
+      String detail,
+    ) = google == null
+        ? (
+            Icons.phone_android_rounded,
+            scheme.primary,
+            'Saved on this device only',
+            'Back up to Google Drive or export a file so you can '
+                'restore if this device is lost.',
+          )
         : ledger.backupNeedsTap
-            ? 'Backups paused · tap Resume below'
-            : ledger.backupMessage != null
-                ? 'Backup needs attention'
-                : ledger.hasUnbackedChanges
-                    ? 'Changes awaiting backup'
-                    : ledger.snapshot?.backedUpVersion != null
-                        ? 'Backed up to Google Drive'
-                        : 'No backup yet';
+        ? (
+            Icons.cloud_off_outlined,
+            colors.warning,
+            'Backups paused',
+            'Google needs you to confirm access. Tap Resume below.',
+          )
+        : ledger.backupMessage != null
+        ? (
+            Icons.sync_problem_outlined,
+            scheme.error,
+            'Backup failed',
+            '${ledger.backupMessage}'
+                '${lastText == null ? '' : '\n$lastText'}',
+          )
+        : ledger.hasUnbackedChanges
+        ? (
+            Icons.cloud_upload_outlined,
+            scheme.primary,
+            'Changes waiting to back up',
+            'They back up automatically when you are online.'
+                '${lastText == null ? '' : '\n$lastText'}',
+          )
+        : ledger.snapshot?.backedUpVersion != null
+        ? (
+            Icons.cloud_done_outlined,
+            colors.positive,
+            'Backed up to Google Drive',
+            lastText ?? 'Everything is backed up.',
+          )
+        : (
+            Icons.cloud_queue_outlined,
+            scheme.primary,
+            'No backup yet',
+            'The first backup runs after your next change.',
+          );
+
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+      body: PageList(
         children: [
-          // Status card
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  AppTheme.primary,
-                  AppTheme.primary.withValues(alpha: 0.8),
-                ],
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: tint.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(Ui.radiusSmall),
+                      ),
+                      child: Icon(icon, color: tint, size: 24),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          if (google != null)
+                            Text(
+                              google.email,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          const SizedBox(height: 4),
+                          Text(
+                            detail,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                      google != null
-                          ? Icons.cloud_done_outlined
-                          : Icons.phone_android_rounded,
-                      color: Colors.white,
-                      size: 28),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        status,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        google?.email ?? 'No account needed',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.white.withValues(alpha: 0.8),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
             ),
           ),
-          const SizedBox(height: 24),
-
-          // Section: Appearance
-          _sectionHeader('Appearance'),
-          const SizedBox(height: 12),
+          const SectionHeader('Backup & restore'),
+          TileGroup(
+            children: [
+              if (google != null) ...[
+                if (ledger.backupNeedsTap)
+                  _tile(
+                    context,
+                    icon: Icons.cloud_sync_outlined,
+                    title: 'Resume Google Drive backup',
+                    subtitle: 'Google needs you to confirm once more',
+                    onTap: () => BackupActions.resumeGoogle(context),
+                  ),
+                _tile(
+                  context,
+                  icon: Icons.cloud_outlined,
+                  title: 'Google Drive backups',
+                  subtitle: 'Restore an earlier backup or clean up old ones',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const DriveSettingsScreen(),
+                    ),
+                  ),
+                ),
+                _tile(
+                  context,
+                  icon: Icons.cloud_off_outlined,
+                  title: 'Turn off Google backup',
+                  subtitle: 'Keep using the data on this device',
+                  onTap: () => _turnOff(context, ledger),
+                ),
+              ] else if (Accounts.supportsGoogle)
+                _tile(
+                  context,
+                  icon: Icons.cloud_upload_outlined,
+                  title: 'Back up to Google Drive',
+                  subtitle:
+                      'Automatic after every change. Restore on any device',
+                  onTap: () => BackupActions.turnOnGoogle(context),
+                ),
+              _tile(
+                context,
+                icon: Icons.file_upload_outlined,
+                title: 'Export backup file',
+                subtitle: 'Save a .txt file, optionally with a password',
+                onTap: () => BackupActions.export(context),
+              ),
+              _tile(
+                context,
+                icon: Icons.file_download_outlined,
+                title: 'Import backup file',
+                subtitle: 'Preview changes before anything is saved',
+                onTap: () => BackupActions.import(context),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+            child: Text(
+              'Google Drive keeps backup copies; it does not sync live '
+              'between devices. To move to a new device, restore there.',
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
+          ),
+          const SectionHeader('Appearance'),
           ValueListenableBuilder<ThemeMode>(
             valueListenable: ThemeController.mode,
             builder: (context, mode, _) => SizedBox(
@@ -149,121 +261,72 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 24),
-
-          // Section: Backup
-          _sectionHeader('Backup'),
-          const SizedBox(height: 8),
-          if (google != null) ...[
-            if (ledger.backupNeedsTap)
-              _settingsTile(
-                icon: Icons.cloud_sync_outlined,
-                title: 'Resume Google Drive backup',
-                subtitle: 'Google needs you to confirm once more',
-                onTap: () => BackupActions.resumeGoogle(context),
+          const SectionHeader('About'),
+          TileGroup(
+            children: [
+              _tile(
+                context,
+                icon: Icons.info_outline_rounded,
+                title: 'IOU Tracker',
+                subtitle: 'Version $appVersion',
               ),
-            _settingsTile(
-                icon: Icons.cloud_outlined,
-                title: 'Google Drive',
-                subtitle: ledger.backupNeedsTap
-                    ? 'Restore or manage backups'
-                    : ledger.backupMessage ??
-                        'Automatic · restore or manage backups',
-                onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const DriveSettingsScreen()))),
-            _settingsTile(
-              icon: Icons.cloud_off_outlined,
-              title: 'Turn off Google backup',
-              subtitle: 'Keep using the data on this device',
-              onTap: () => _turnOff(context, ledger),
-            ),
-          ] else if (Accounts.supportsGoogle)
-            _settingsTile(
-              icon: Icons.cloud_upload_outlined,
-              title: 'Back up to Google Drive',
-              subtitle: 'Automatic, after every change. Restore on any device',
-              onTap: () => BackupActions.turnOnGoogle(context),
-            ),
-          _settingsTile(
-            icon: Icons.file_upload_outlined,
-            title: 'Export backup file',
-            subtitle: 'Save a .txt file, optionally with a password',
-            onTap: () => BackupActions.export(context),
+              _tile(
+                context,
+                icon: Icons.privacy_tip_outlined,
+                title: 'Privacy policy',
+                subtitle: 'No ads or tracking. Copy the link to read it',
+                onTap: () => _copy(context, privacyPolicyUrl),
+              ),
+            ],
           ),
-          _settingsTile(
-            icon: Icons.file_download_outlined,
-            title: 'Import backup file',
-            subtitle: 'An IOU Tracker or Who Owes Me backup',
-            onTap: () => BackupActions.import(context),
-          ),
-          const SizedBox(height: 24),
-
-          // Section: About
-          _sectionHeader('About'),
-          const SizedBox(height: 8),
-          _settingsTile(
-            icon: Icons.info_outline_rounded,
-            title: 'IOU Tracker',
-            subtitle: 'Version 1.0.7',
-          ),
-          const SizedBox(height: 40),
         ],
       ),
     );
   }
 
-  Widget _sectionHeader(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: Colors.grey,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
+  static String _relative(DateTime at) {
+    final now = DateTime.now();
+    final diff = now.difference(at);
+    if (diff.inMinutes < 1) return 'just now';
+    if (diff.inHours < 1) return '${diff.inMinutes} min ago';
+    final sameDay =
+        at.year == now.year && at.month == now.month && at.day == now.day;
+    if (sameDay) return 'today at ${DateFormat('h:mm a').format(at)}';
+    return 'on ${DateFormat('d MMM yyyy, h:mm a').format(at)}';
   }
 
-  Widget _settingsTile({
+  static Future<void> _copy(BuildContext context, String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Link copied')));
+    }
+  }
+
+  Widget _tile(
+    BuildContext context, {
     required IconData icon,
     required String title,
     String? subtitle,
-    Widget? trailing,
     VoidCallback? onTap,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
-      child: ListTile(
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppTheme.primary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(icon, color: AppTheme.primary, size: 20),
+    final scheme = Theme.of(context).colorScheme;
+    return ListTile(
+      minTileHeight: 60,
+      leading: Icon(icon, color: scheme.primary),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          color: scheme.onSurface,
         ),
-        title: Text(
-          title,
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
-        ),
-        subtitle: subtitle != null
-            ? Text(subtitle,
-                style: const TextStyle(fontSize: 12, color: Colors.grey))
-            : null,
-        trailing: trailing ??
-            (onTap != null
-                ? const Icon(Icons.chevron_right_rounded,
-                    color: Colors.grey, size: 22)
-                : null),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        onTap: onTap,
       ),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      trailing: onTap == null
+          ? null
+          : Icon(Icons.chevron_right_rounded, color: scheme.onSurfaceVariant),
+      onTap: onTap,
     );
   }
 }

@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../config/theme.dart';
 import 'import_preview_dialog.dart';
 import '../../services/accounts.dart';
 import '../../services/backup_crypto.dart';
@@ -265,7 +264,7 @@ class _ExportPasswordDialogState extends State<_ExportPasswordDialog> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(_error!,
-                    style: const TextStyle(color: AppTheme.oweRed)),
+                    style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ),
           ]),
         ),
@@ -334,7 +333,7 @@ class _UnlockDialogState extends State<_UnlockDialog> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child:
-                  Text(_error!, style: const TextStyle(color: AppTheme.oweRed)),
+                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
             ),
         ]),
         actions: [

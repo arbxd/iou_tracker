@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import '../../models/expense_split.dart';
+import '../../utils/money_format.dart';
 import '../../models/ledger.dart';
 import '../../services/ledger_file.dart';
 
@@ -23,7 +23,7 @@ class _ImportPreviewState extends State<ImportPreviewDialog> {
 
   String describe(LedgerEntry e) => [
         e.kind.label,
-        formatPaise(e.amountPaise),
+        formatMoney(e.amountPaise),
         e.date.toLocal().toString(),
         if (e.note != null) e.note,
         if (e.dueDate != null) 'Due ${e.dueDate}',
@@ -64,7 +64,7 @@ class _ImportPreviewState extends State<ImportPreviewDialog> {
                   _legacyDestination(p),
                 if (balances != null)
                   Text(
-                      'Balance after import: ${formatPaise(balances[replace ? p.id : links[p.id] ?? p.id]!)}'),
+                      'Balance after import: ${formatMoney(balances[replace ? p.id : links[p.id] ?? p.id]!)}'),
               ],
               for (final c in result?.conflicts.entries ??
                   <MapEntry<String, (LedgerEntry, LedgerEntry)>>[])

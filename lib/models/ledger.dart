@@ -1,4 +1,5 @@
 import 'expense_split.dart';
+import '../utils/money_format.dart';
 import 'person.dart';
 
 /// A positive balance means the other person owes you money.
@@ -91,7 +92,7 @@ class Ledger {
 
   static String describeBalance(String name, int paise) {
     if (paise == 0) return 'Settled';
-    final amount = formatPaise(paise.abs());
+    final amount = formatMoney(paise.abs());
     return paise > 0 ? '$name owes you $amount' : 'You owe $name $amount';
   }
 

@@ -20,27 +20,33 @@ class _Store implements LedgerStore {
 }
 
 void main() {
-  testWidgets('splitting with Me included records only the others\' shares',
-      (tester) async {
+  testWidgets('splitting with Me included records only the others\' shares', (
+    tester,
+  ) async {
     Person person(String id, String name) => Person(
-        id: id,
-        userId: 'test',
-        name: name,
-        avatarColorIndex: 0,
-        createdAt: DateTime(2026));
+      id: id,
+      userId: 'test',
+      name: name,
+      avatarColorIndex: 0,
+      createdAt: DateTime(2026),
+    );
     final store = _Store()
       ..state = LedgerSnapshot(
-          Ledger(people: {
-            'a': person('a', 'Asha'),
-            'b': person('b', 'Bo'),
-          }, entries: {}),
-          'start');
+        Ledger(
+          people: {'a': person('a', 'Asha'), 'b': person('b', 'Bo')},
+          entries: {},
+        ),
+        'start',
+      );
     final ledger = LedgerController(store);
     await ledger.refresh();
     await tester.binding.setSurfaceSize(const Size(500, 1400));
-    await tester.pumpWidget(LedgerScope(
+    await tester.pumpWidget(
+      LedgerScope(
         controller: ledger,
-        child: const MaterialApp(home: SplitExpenseScreen())));
+        child: const MaterialApp(home: SplitExpenseScreen()),
+      ),
+    );
 
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'Pizza');
@@ -49,11 +55,11 @@ void main() {
     await tester.tap(find.text('Asha'));
     await tester.pump();
     // Me + Asha: each pays half.
-    expect(find.text('₹150.00'), findsNWidgets(2));
+    expect(find.text('₹150'), findsNWidgets(2));
     await tester.tap(find.text('Bo'));
     await tester.pump();
-    expect(find.text('₹100.00'), findsNWidgets(3));
-    expect(find.textContaining('you pay ₹100.00'), findsOneWidget);
+    expect(find.text('₹100'), findsNWidgets(3));
+    expect(find.textContaining('you pay ₹100'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.call_split_rounded));
     await tester.pumpAndSettle();
