@@ -34,6 +34,9 @@ built with Flutter. Your ledger stays on your device, with optional private Goog
 | 📊 | **Dashboard** | Your net balance, who owes you and who you owe, overdue loans, and one-tap Add debt, Split, Repayment and Person |
 | 👥 | **People** | Every contact gets an auto-calculated balance and a balance-history chart; search and filter by who owes whom |
 | ✅ | **Repayments** | Record a payment against a person's running balance, or settle up in full |
+| ↩️ | **Undo** | Deleted a transaction or a person by mistake? Tap Undo straight after |
+| 🔔 | **Payment reminders** | Write a friendly reminder with the amount and anything overdue, edit it, then copy it into WhatsApp, SMS or email. The app never sends anything itself |
+| 📄 | **CSV statements** | Save every transaction, or one person's, as a spreadsheet with running balances |
 | ✏️ | **Transaction history** | Search every transaction by name, note or amount, and filter by type, person or date range. Tap one for details, or hold it to edit or delete |
 | 📱 | **No account needed** | The app opens straight to your ledger, saved on your device |
 | ☁️ | **Google Drive backup (Android & web)** | One tap in Settings signs in and backs up automatically to your own private Drive app folder. On a new device, restore from the empty Dashboard |
@@ -155,6 +158,14 @@ keytool -genkeypair -v -keystore release-keystore.jks -alias iou-release -keyalg
 
 [Android app signing and upgrades](https://developer.android.com/studio/publish/app-signing)
 
+### 📦 Preparing a release
+
+1. Make sure CI is green on `master`.
+2. Raise `version` in `pubspec.yaml` (the build number must go up) and `appVersion` in `lib/config/app_info.dart`, and move the "Unreleased" notes in [CHANGELOG.md](CHANGELOG.md) under the new version.
+3. Build with the release signer and the OAuth defines: `flutter build apk --release --split-per-abi --dart-define-from-file=oauth.local.json` (and a universal APK without `--split-per-abi`). Without the defines, Google backup is missing from Settings.
+4. Check the signer with `apksigner verify --print-certs` against the previous release, install over the previous version on a test phone, and confirm the ledger is still there.
+5. Tag `vX.Y.Z`, create the GitHub release with the APKs, and check the uploaded files' SHA-256 against the local ones.
+
 ### 🧪 Tests
 
 ```bash
@@ -177,34 +188,39 @@ GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the
 
 ```text
 lib/
-├── main.dart
-├── app.dart
+├── main.dart · app.dart
 ├── config/
-│   └── theme.dart                    # Colours, text styles, light/dark themes
+│   ├── theme.dart                    # Colours, spacing and light/dark themes
+│   └── app_info.dart                 # Version and links shown in Settings
 ├── models/
 │   ├── person.dart                   # A contact
-│   ├── ledger.dart                   # Loans, borrowings, split shares and person-level repayments
+│   ├── ledger.dart                   # Transactions, balances and history (cached)
 │   └── expense_split.dart            # Split maths, done in paise
+├── utils/
+│   └── money_format.dart             # Parsing, checking and formatting amounts
 ├── services/
-│   ├── accounts.dart                 # Start choice and optional Google connection
-│   ├── ledger_controller.dart        # Shared ledger, edits, balances and backups
-│   ├── local_ledger_store.dart       # On-device storage (Sembast / IndexedDB)
-│   ├── ledger_file.dart              # Backup file export/import (Who Owes Me structure)
+│   ├── accounts.dart                 # The device ledger and optional Google account
+│   ├── ledger_controller.dart        # Shared ledger: edits, undo, backups
+│   ├── ledger_store.dart · local_ledger_store.dart   # On-device storage (Sembast / IndexedDB)
+│   ├── ledger_file.dart              # Backup files (Who Owes Me structure)
 │   ├── backup_crypto.dart            # Optional password protection for backup files
-│   └── drive_backup.dart             # Private, versioned Google Drive backups
+│   ├── drive_backup.dart             # Private, versioned Google Drive backups
+│   ├── statement.dart                # CSV statements and reminder messages
+│   └── theme_controller.dart         # Light, dark or system theme
 ├── widgets/
-│   ├── google_connect.dart           # Google sign-in button and status
-│   ├── person_avatar.dart
-│   ├── balance_card.dart
-│   └── debt_tile.dart
+│   ├── ui_kit.dart                   # Page layout, rows, empty states, undo snack bar
+│   ├── balance_card.dart · balance_chart.dart · debt_tile.dart
+│   └── person_avatar.dart · person_picker.dart
 └── screens/
-    ├── auth/        welcome_screen.dart
     ├── dashboard/   home_shell.dart · dashboard_screen.dart
-    ├── people/      people_list_screen.dart · person_detail_screen.dart
+    ├── people/      people_list_screen.dart · person_detail_screen.dart · add_person_sheet.dart · statement_actions.dart
     ├── debts/       add_debt_screen.dart · debt_detail_screen.dart · split_expense_screen.dart
-    └── settings/    settings_screen.dart · drive_settings_screen.dart
+    ├── history/     transaction_history_screen.dart
+    └── settings/    settings_screen.dart · backup_actions.dart · import_preview_dialog.dart · drive_settings_screen.dart
 
-test/                                 # Unit tests
+test/                                 # Unit, widget and storage tests
+benchmark/                            # Performance benchmark and results
+tool/                                 # Demo build and screenshot scripts
 ```
 
 </details>
