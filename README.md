@@ -103,7 +103,7 @@ Everyone can use the app on their device without an account. Google Drive backup
 | **Storage** | Local Sembast database (IndexedDB on web); optional backups in Google Drive `appDataFolder` |
 | **State** | A shared `LedgerController` notifies the dashboard, list and editor screens of changes |
 | **Navigation** | Plain `Navigator` push/pop |
-| **Charts & fonts** | Custom balance chart · Inter via `google_fonts` |
+| **Charts & fonts** | Custom balance chart · bundled Inter variable font (SIL Open Font License) |
 
 ## 🚀 Getting started
 
@@ -138,6 +138,20 @@ Use the same file with `flutter build web --release`. In CI you can pass `--dart
 > [!TIP]
 > Building for Windows desktop needs **Developer Mode** turned on
 > (`start ms-settings:developers`), because Flutter plugins use symlinks.
+
+### Android release signing
+
+Debug builds use the standard development key. A release requires an explicitly configured signer. Copy `android/key.properties.example` to the ignored `android/key.properties` and supply your keystore path, alias and passwords. Use an absolute path with forward slashes on Windows. CI can supply `IOU_STORE_FILE`, `IOU_STORE_PASSWORD`, `IOU_KEY_ALIAS` and `IOU_KEY_PASSWORD`. Keep the keystore outside the repository and back it up securely.
+
+Existing sideloaded APKs through 1.0.7 used the original development certificate. Compare the installed or published APK with `apksigner verify --print-certs old.apk` before choosing the release signer. Keeping the package ID and signing certificate permits an in-place update with a higher version code. A different key generally requires reinstalling, which erases the device ledger. Export a backup, verify a restore on a separate installation and retain the backup before uninstalling. Register the actual signer’s SHA-1 for the existing Android OAuth client package in the same Google Cloud project as the web client.
+
+Only for a deliberately new signing identity, generate a key outside the repository with the following command and enter passwords at the prompts.
+
+```sh
+keytool -genkeypair -v -keystore release-keystore.jks -alias iou-release -keyalg RSA -keysize 3072 -validity 10000
+```
+
+[Android app signing and upgrades](https://developer.android.com/studio/publish/app-signing)
 
 ### 🧪 Tests
 

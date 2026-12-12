@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
   // Brand colors
@@ -27,6 +26,7 @@ class AppTheme {
 
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
+    fontFamily: 'Inter',
     brightness: Brightness.light,
     colorScheme: const ColorScheme.light(
       primary: primary,
@@ -39,18 +39,18 @@ class AppTheme {
     ),
     scaffoldBackgroundColor: _surfaceLight,
     cardColor: _cardLight,
-    textTheme: GoogleFonts.interTextTheme(
-      ThemeData.light().textTheme,
-    ).apply(
-      bodyColor: _textPrimaryLight,
-      displayColor: _textPrimaryLight,
-    ),
-    appBarTheme: AppBarTheme(
+    textTheme: ThemeData.light().textTheme.apply(
+          fontFamily: 'Inter',
+          bodyColor: _textPrimaryLight,
+          displayColor: _textPrimaryLight,
+        ),
+    appBarTheme: const AppBarTheme(
       backgroundColor: _surfaceLight,
       foregroundColor: _textPrimaryLight,
       elevation: 0,
       centerTitle: false,
-      titleTextStyle: GoogleFonts.inter(
+      titleTextStyle: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 24,
         fontWeight: FontWeight.w700,
         color: _textPrimaryLight,
@@ -90,7 +90,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
-        textStyle: GoogleFonts.inter(
+        textStyle: const TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
         ),
@@ -119,6 +119,7 @@ class AppTheme {
 
   static ThemeData darkTheme = ThemeData(
     useMaterial3: true,
+    fontFamily: 'Inter',
     brightness: Brightness.dark,
     colorScheme: const ColorScheme.dark(
       primary: primaryLight,
@@ -131,18 +132,18 @@ class AppTheme {
     ),
     scaffoldBackgroundColor: _surfaceDark,
     cardColor: _cardDark,
-    textTheme: GoogleFonts.interTextTheme(
-      ThemeData.dark().textTheme,
-    ).apply(
-      bodyColor: _textPrimaryDark,
-      displayColor: _textPrimaryDark,
-    ),
-    appBarTheme: AppBarTheme(
+    textTheme: ThemeData.dark().textTheme.apply(
+          fontFamily: 'Inter',
+          bodyColor: _textPrimaryDark,
+          displayColor: _textPrimaryDark,
+        ),
+    appBarTheme: const AppBarTheme(
       backgroundColor: _surfaceDark,
       foregroundColor: _textPrimaryDark,
       elevation: 0,
       centerTitle: false,
-      titleTextStyle: GoogleFonts.inter(
+      titleTextStyle: TextStyle(
+        fontFamily: 'Inter',
         fontSize: 24,
         fontWeight: FontWeight.w700,
         color: _textPrimaryDark,
@@ -182,7 +183,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
-        textStyle: GoogleFonts.inter(
+        textStyle: const TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
         ),

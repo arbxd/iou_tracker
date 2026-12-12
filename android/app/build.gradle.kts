@@ -1,8 +1,22 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val signingFile = rootProject.file("key.properties")
+val signing = Properties().apply {
+    if (signingFile.isFile) signingFile.inputStream().use { load(it) }
+}
+fun credential(property: String, environment: String): String? =
+    System.getenv(environment)?.takeIf { it.isNotBlank() } ?: signing.getProperty(property)
+
+val releaseStore = credential("storeFile", "IOU_STORE_FILE")
+val releaseStorePassword = credential("storePassword", "IOU_STORE_PASSWORD")
+val releaseAlias = credential("keyAlias", "IOU_KEY_ALIAS")
+val releaseKeyPassword = credential("keyPassword", "IOU_KEY_PASSWORD")
 
 android {
     namespace = "com.example.iou_tracker"
@@ -15,7 +29,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Existing APK installations and Android OAuth clients use this ID.
         applicationId = "com.example.iou_tracker"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -29,11 +43,26 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("production") {
+            storeFile = releaseStore?.let { rootProject.file(it) }
+            storePassword = releaseStorePassword
+            keyAlias = releaseAlias
+            keyPassword = releaseKeyPassword
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("production")
+        }
+    }
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    doFirst {
+        check(listOf(releaseStore, releaseStorePassword, releaseAlias, releaseKeyPassword)
+            .all { !it.isNullOrBlank() } && rootProject.file(releaseStore!!).isFile) {
+            "Configure Android release signing in android/key.properties or IOU_* variables. See README.md."
         }
     }
 }

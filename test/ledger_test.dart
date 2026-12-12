@@ -59,4 +59,16 @@ void main() {
     expect((await a.read()).version, 'first');
     await (await db).close();
   });
+  test('metadata-only backup changes also invalidate stale writers', () async {
+    final db = await newDatabaseFactoryMemory().openDatabase('tabs');
+    addTearDown(db.close);
+    final a = LocalLedgerStore('device', database: Future.value(db));
+    final b = LocalLedgerStore('device', database: Future.value(db));
+    await a.save('empty', LedgerSnapshot(Ledger(), 'v1'));
+    final stale = await b.read();
+    await a.save('v1', LedgerSnapshot(Ledger(), 'v1', backedUpVersion: 'v1'));
+    await expectLater(b.save(stale.version, LedgerSnapshot(Ledger(), 'v2')),
+        throwsA(isA<LedgerChanged>()));
+    expect((await b.read()).backedUpVersion, 'v1');
+  });
 }

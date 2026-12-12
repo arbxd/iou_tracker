@@ -5,8 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
+import 'import_preview_dialog.dart';
 import '../../services/accounts.dart';
 import '../../services/backup_crypto.dart';
 import '../../services/drive_backup.dart';
@@ -48,37 +48,38 @@ class BackupActions {
       _guard(context, (say) async {
         final user = await accounts.connectGoogle();
         final ledger = accounts.ledger;
-        final all = await ledger.drive!.list();
+        final drive = ledger.drive!;
+        final all = await drive.list();
         final heads = DriveRevision.heads(all)
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
         if (heads.isEmpty) {
-          if (!ledger.isEmpty) await ledger.backUp();
+          if (!ledger.isEmpty) await ledger.backUp(expectedDrive: drive);
           say('Google Drive backup is on for ${user.email}.');
           return;
         }
         final newest = heads.first;
         final baseline = ledger.snapshot!.backedUpVersion;
         if (heads.length == 1 && newest.version == baseline) {
-          await ledger.backUp();
+          await ledger.backUp(expectedDrive: drive);
           say('Google Drive backup is on for ${user.email}.');
           return;
         }
         if (!context.mounted) return;
+        final expected = ledger.snapshot!.version;
         final choice = await showDialog<_DriveChoice>(
             context: context,
             builder: (_) => _FoundBackupDialog(
                 newest: newest, deviceEmpty: ledger.isEmpty));
         if (choice == _DriveChoice.restore) {
-          await ledger.restore(newest, ledger.snapshot!.version);
+          await ledger.restore(newest, expected, expectedDrive: drive);
           if (heads.length == 1) {
             say('Restored your backup. Backup is on.');
           } else {
-            await ledger.backUp(
-                reviewedHeads: heads.map((h) => h.version).toSet());
-            say('Restored the newest backup. Backup is on.');
+            say('Restored this backup. Review the competing versions in Google Drive settings.');
           }
         } else if (choice == _DriveChoice.keepDevice) {
           await ledger.backUp(
+              expectedDrive: drive,
               reviewedHeads: heads.map((h) => h.version).toSet());
           say('Backed up this device. Earlier Drive backups are still available in Settings.');
         } else {
@@ -128,8 +129,7 @@ class BackupActions {
         final picked = await FilePicker.pickFile(
             type: FileType.custom, allowedExtensions: const ['txt', 'json']);
         if (picked == null) return;
-        var text =
-            utf8.decode(await picked.readAsBytes(), allowMalformed: true);
+        var text = utf8.decode(await picked.readAsBytes());
         if (BackupCrypto.isEncrypted(text)) {
           if (!context.mounted) return;
           final decrypted = await showDialog<String>(
@@ -138,22 +138,24 @@ class BackupActions {
           text = decrypted;
         }
         final plan = LedgerFile.parse(text);
-        if (plan.people.isEmpty) {
-          say('No people found in this file.');
+        final ledger = accounts.ledger;
+        final snapshot = ledger.snapshot!;
+        if (!context.mounted) return;
+        final result = await showDialog<(ImportPreview, bool)>(
+            context: context,
+            builder: (_) => ImportPreviewDialog(
+                plan: plan, original: snapshot.book, owner: ledger.owner));
+        if (result == null) return;
+        final (preview, replace) = result;
+        if (!replace &&
+            preview.addedPeople + preview.addedEntries + preview.updated == 0) {
+          say('Nothing new to import.');
           return;
         }
-        if (!context.mounted) return;
-        final confirmed = await showDialog<bool>(
-            context: context, builder: (_) => _ImportPreviewDialog(plan: plan));
-        if (confirmed != true) return;
-        final ledger = accounts.ledger;
-        final before = ledger.book.people.length;
-        final added =
-            await ledger.change((book) => plan.apply(book, ledger.owner));
-        final people = ledger.book.people.length - before;
-        say(added == 0 && people == 0
-            ? 'Nothing new to import.'
-            : 'Imported ${_plural(added, 'transaction')} and ${_plural(people, 'new person', 'new people')}.');
+        await ledger.change(preview.writeTo, expected: snapshot.version);
+        say(replace
+            ? 'Restored ${preview.book.people.length} people and ${preview.book.entries.length} transactions.'
+            : 'Added ${preview.addedPeople} people and ${preview.addedEntries} transactions. Updated ${preview.updated} transactions.');
       });
 }
 
@@ -187,99 +189,6 @@ class _FoundBackupDialog extends StatelessWidget {
         FilledButton(
             onPressed: () => Navigator.pop(context, _DriveChoice.restore),
             child: Text(deviceEmpty ? 'Restore' : 'Use Drive backup')),
-      ],
-    );
-  }
-}
-
-class _ImportPreviewDialog extends StatelessWidget {
-  final ImportPlan plan;
-  const _ImportPreviewDialog({required this.plan});
-
-  String _rupees(int paise) {
-    final v = (paise.abs() / 100);
-    final text =
-        v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
-    return '${paise > 0 ? '+' : paise < 0 ? '-' : ''}₹$text';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final skipped = plan.skippedCurrencies.entries
-        .map((e) => '${e.value} in ${e.key}')
-        .join(', ');
-    return AlertDialog(
-      title: const Text('Import backup?'),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${_plural(plan.people.length, 'person', 'people')}, '
-              '${_plural(plan.entryCount, 'transaction')}. Balances in this backup:',
-              style: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
-            ),
-            const SizedBox(height: 12),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final p in plan.people)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(p.name,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(fontSize: 14)),
-                          ),
-                          Text(
-                            p.netPaise == 0 ? 'Settled' : _rupees(p.netPaise),
-                            style: GoogleFonts.inter(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: p.netPaise > 0
-                                  ? AppTheme.owedGreen
-                                  : p.netPaise < 0
-                                      ? AppTheme.oweRed
-                                      : Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (skipped.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(
-                'Skipped (not in ₹): $skipped.',
-                style: GoogleFonts.inter(fontSize: 12, color: AppTheme.oweRed),
-              ),
-            ],
-            const SizedBox(height: 12),
-            Text(
-              'Nothing is replaced. People with the same name are merged, '
-              'and transactions already here are skipped, so importing '
-              'the same file again adds nothing.',
-              style: GoogleFonts.inter(fontSize: 12, color: Colors.grey),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Import'),
-        ),
       ],
     );
   }

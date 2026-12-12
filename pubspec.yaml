@@ -1,27 +1,18 @@
 name: iou_tracker
-description: A beautiful IOU & Debt Tracker with cloud sync
+description: Offline personal debt tracking, expense splitting and optional Drive backups.
 publish_to: 'none'
 version: 1.0.7+8
 
 environment:
-  sdk: '>=3.2.0 <4.0.0'
+  sdk: '>=3.14.0 <4.0.0'
+  flutter: '>=3.50.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  cupertino_icons: ^1.0.8
-  flutter_riverpod: ^2.5.1
-  riverpod_annotation: ^2.4.4
-  go_router: ^14.4.0
-  google_fonts: ^6.2.1
   intl: ^0.19.0
   uuid: ^4.5.1
-  flutter_animate: ^4.5.0
-  shimmer: ^3.0.0
-  fl_chart: ^0.69.0
   shared_preferences: ^2.3.3
-  flutter_slidable: ^3.1.1
-  currency_text_input_formatter: ^2.2.5
   material_ui: ^0.0.1
   google_sign_in: ^7.2.0
   google_sign_in_platform_interface: ^3.1.0
@@ -43,4 +34,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf

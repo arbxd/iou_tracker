@@ -1,11 +1,11 @@
 {
-    "name": "iou_tracker",
-    "short_name": "iou_tracker",
+    "name": "IOU Tracker",
+    "short_name": "IOU Tracker",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F8F9FD",
+    "theme_color": "#6C5CE7",
+    "description": "Track personal debts, repayments and shared expenses offline.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

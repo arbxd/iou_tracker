@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:iou_tracker/services/drive_backup.dart';
 import 'package:iou_tracker/services/ledger_controller.dart';
 import 'package:iou_tracker/services/local_ledger_store.dart';
+import 'package:iou_tracker/services/ledger_store.dart';
 import 'package:sembast/sembast_memory.dart';
 
 void main() {
@@ -14,6 +15,9 @@ void main() {
   const email = 'demo@example.test';
   String authorizedEmail = email;
   int nextFile = 0;
+  int? downloadError, uploadError;
+  bool loseUploadResponse = false;
+  Completer<void>? downloadStarted, resumeDownload;
   Completer<void>? uploadStarted, resumeUpload;
   http.Response json(Object value) =>
       http.Response.bytes(utf8.encode(jsonEncode(value)), 200);
@@ -35,18 +39,27 @@ void main() {
         uploadStarted!.complete();
       }
       await resumeUpload?.future;
+      if (uploadError != null) return http.Response('', uploadError!);
       files[id] = {
         'id': id,
         'createdTime': DateTime.now().toUtc().toIso8601String(),
         'appProperties': meta['appProperties']
       };
       content[id] = parts[2].split('\r\n\r\n').last.trim();
+      if (loseUploadResponse) throw http.ClientException('connection lost');
       return json({'id': id});
     }
     if (request.url.path == '/drive/v3/files') {
       expect(request.url.queryParameters['spaces'], 'appDataFolder');
       return json({'files': files.values.toList()});
     }
+    if (request.method == 'DELETE') {
+      files.remove(request.url.pathSegments.last);
+      return http.Response('', 204);
+    }
+    if (downloadError != null) return http.Response('', downloadError!);
+    downloadStarted?.complete();
+    await resumeDownload?.future;
     expect(request.url.queryParameters['alt'], 'media');
     return http.Response.bytes(
         utf8.encode(content[request.url.pathSegments.last]!), 200);
@@ -72,7 +85,9 @@ void main() {
     files.clear();
     content.clear();
     authorizedEmail = email;
-    uploadStarted = resumeUpload = null;
+    uploadStarted = resumeUpload = downloadStarted = resumeDownload = null;
+    downloadError = uploadError = null;
+    loseUploadResponse = false;
   });
 
   test(
@@ -240,5 +255,101 @@ void main() {
     expect(files.length, 1);
     expect(ledger.hasUnbackedChanges, isFalse);
     expect(ledger.backupNeedsTap, isFalse);
+  });
+  test(
+      'upload lost response is recognized on retry; failures leave local edits usable',
+      () async {
+    final ledger = await device();
+    await ledger.addPerson(name: 'A', avatarColorIndex: 0);
+    for (final status in [401, 403, 507]) {
+      uploadError = status;
+      await expectLater(ledger.backUp(),
+          throwsA(status == 401 ? isA<DriveNeedsTap>() : isA<StateError>()));
+      expect(ledger.backupMessage, isNotNull);
+      expect(ledger.hasUnbackedChanges, isTrue);
+      expect(files, isEmpty);
+    }
+    await ledger.addPerson(name: 'B', avatarColorIndex: 0);
+    uploadError = null;
+    loseUploadResponse = true;
+    await expectLater(ledger.backUp(), throwsA(isA<http.ClientException>()));
+    expect(files.length, 1);
+    await ledger.backUp();
+    expect(files.length, 1);
+    expect(ledger.hasUnbackedChanges, isFalse);
+    expect(ledger.book.people.length, 2);
+  });
+
+  test('failed downloads and edits during a restore preserve the local ledger',
+      () async {
+    final ledger = await device();
+    await ledger.addPerson(name: 'A', avatarColorIndex: 0);
+    await ledger.backUp();
+    final revision = (await ledger.drive!.list()).single;
+    downloadError = 503;
+    await expectLater(
+        ledger.restore(revision, ledger.snapshot!.version), throwsStateError);
+    downloadError = null;
+    downloadStarted = Completer();
+    resumeDownload = Completer();
+    final restoring = ledger.restore(revision, ledger.snapshot!.version);
+    await downloadStarted!.future;
+    await ledger.addPerson(name: 'B', avatarColorIndex: 1);
+    resumeDownload!.complete();
+    await expectLater(restoring, throwsA(isA<LedgerChanged>()));
+    expect(ledger.book.people.length, 2);
+    expect(ledger.hasUnbackedChanges, isTrue);
+  });
+
+  test(
+      'cleanup preserves retained ancestry and stops on changed or competing heads',
+      () async {
+    final now = DateTime.now().toUtc();
+    for (var i = 0; i < 50; i++) {
+      final t = i < 10
+          ? DateTime.utc(now.year - 2, 1, i + 1)
+          : now.subtract(Duration(days: 49 - i));
+      files['f$i'] = {
+        'id': 'f$i',
+        'createdTime': t.toIso8601String(),
+        'appProperties': {
+          'version': 'v$i',
+          'entries': '0',
+          'people': '0',
+          if (i > 0) 'parent_0': 'v${i - 1}'
+        }
+      };
+    }
+    final ledger = await device();
+    final drive = ledger.drive!;
+    final all = await drive.list();
+    final candidates = DriveRevision.cleanupCandidates(all, now);
+    expect(candidates.length, greaterThanOrEqualTo(10));
+    expect(candidates.length, lessThanOrEqualTo(20));
+    files['branch'] = {
+      ...files['f49']!,
+      'id': 'branch',
+      'appProperties': {
+        'version': 'other',
+        'parent_0': 'v3',
+        'people': '0',
+        'entries': '0'
+      }
+    };
+    expect(DriveRevision.cleanupCandidates(await drive.list(), now), isEmpty);
+    await expectLater(drive.cleanup(candidates), throwsStateError);
+    expect(files.length, 51);
+    files.remove('branch');
+    content['f49'] = jsonEncode({
+      'owner': '123',
+      'version': 'v49',
+      'book': {'schema': 1, 'people': [], 'entries': []}
+    });
+
+    await drive.cleanup(candidates);
+    final kept = await drive.list();
+    expect(kept.length, 50 - candidates.length);
+    expect(DriveRevision.heads(kept).single.version, 'v49');
+    expect(DriveRevision.cleanupCandidates(kept, now), isEmpty);
   });
 }

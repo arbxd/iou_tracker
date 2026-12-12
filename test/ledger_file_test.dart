@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:iou_tracker/models/ledger.dart';
 import 'package:iou_tracker/models/person.dart';
 import 'package:iou_tracker/services/ledger_file.dart';
+import 'package:iou_tracker/services/backup_crypto.dart';
 
 const _inr = LedgerFile.rupeeId;
 const _usd = 'usd-id';
@@ -134,14 +135,15 @@ void main() {
     expect(book.balances.values.single, 1500);
   });
 
-  test('people are matched by name, and existing records are kept', () {
+  test('legacy contact can be explicitly linked and existing records are kept',
+      () {
     final book = Ledger(
         people: {'asha': _person('asha', 'Asha')},
         entries: {'a': _entry('a', EntryKind.lent, 1000, 1)});
     final added = LedgerFile.parse(_whoOwesMe({
       'asha ': [_e(2000, 5)],
       'Cy': [_e(-300, 6)],
-    })).apply(book, 'device');
+    })).apply(book, 'device', links: {'p0': 'asha'});
     expect(added, 2);
     expect(book.people.length, 2);
     expect(book.balances['asha'], 3000);
@@ -153,5 +155,109 @@ void main() {
         throwsA(isA<ImportFormatException>()));
     expect(() => LedgerFile.parse('{"people": []}'),
         throwsA(isA<ImportFormatException>()));
+  });
+  test(
+      'encrypted restore keeps same-name contacts, exact notes, dates and balances',
+      () async {
+    final source = Ledger();
+    for (final (i, id) in ['one', 'two'].indexed) {
+      source.people[id] = _person(id, 'Rahul').copyWith(phone: '000${i + 1}');
+      source.entries[id] = LedgerEntry(
+          id: id,
+          personId: id,
+          kind: i == 0 ? EntryKind.lent : EntryKind.received,
+          amountPaise: 50000,
+          date: DateTime(2026, 1, 1, 0, 0, 0, 21, 34),
+          note: i == 0 ? ' dinner ' : 'Settlement',
+          splitGroupId: i == 0 ? 'group' : null);
+    }
+    final encrypted = await BackupCrypto.encrypt(
+        LedgerFile.export(source), 'pw',
+        iterations: 1000);
+    final plan = LedgerFile.parse(await BackupCrypto.decrypt(encrypted, 'pw'));
+    final restored = Ledger();
+    expect(plan.apply(restored, 'device'), 2);
+    expect(restored.toJson(), source.toJson());
+    expect(restored.balances, {'one': 50000, 'two': -50000});
+    restored.people['one'] = restored.people['one']!.copyWith(name: 'Renamed');
+    expect(plan.apply(restored, 'device'), 0);
+    expect(restored.people['one']!.name, 'Renamed');
+    expect(restored.balances, source.balances);
+  });
+
+  test(
+      'merge explicitly chooses edited transactions; full restore replaces local records',
+      () {
+    final source = Ledger(
+        people: {'asha': _person('asha', 'Old name')},
+        entries: {'a': _entry('a', EntryKind.lent, 9000, 2)});
+    final local = source.copy();
+    local.people['asha'] = local.people['asha']!.copyWith(name: 'New name');
+    local.people['other'] = _person('other', 'Old name');
+    local.entries['a'] = _entry('a', EntryKind.borrowed, 3000, 1);
+    final plan = LedgerFile.parse(LedgerFile.export(source));
+    final kept = plan.preview(local, 'device');
+    expect(kept.conflicts.keys, ['a']);
+    expect(kept.book.balances['asha'], -3000);
+    final chosen = plan.preview(local, 'device', useIncoming: {'a'});
+    expect(chosen.updated, 1);
+    expect(chosen.book.balances['asha'], 9000);
+    expect(chosen.book.people['asha']!.name, 'New name');
+    expect(local.balances['asha'], -3000);
+    expect(plan.preview(local, 'device', replace: true).book.toJson(),
+        source.toJson());
+  });
+
+  test(
+      'invalid or incomplete rows, duplicate IDs and unsupported versions fail before import',
+      () {
+    final valid = _whoOwesMe({
+      'A': [_e(100, 1), _e(200, 2)]
+    });
+    for (final change in <void Function(Map)>[
+      (m) => m['version'] = 3,
+      (m) => m['people_ids'] = ['p0', 'lost'],
+      (m) => m['map_people']['p0'].remove('events'),
+      (m) => m['map_people']['p0']['id'] = 'wrong',
+      (m) => m['map_people']['p0']['events'][1]['cents'] = 1.5,
+      (m) => m['map_people']['p0']['events'][1]['currencyId'] = 'unknown',
+      (m) => m['map_people']['p0']['events'][1]['iou_due_date'] = 'tomorrow',
+      (m) {
+        for (final e in m['map_people']['p0']['events']) {
+          e['id'] = 'reused';
+        }
+      },
+    ]) {
+      final map = jsonDecode(valid) as Map;
+      change(map);
+      expect(() => LedgerFile.parse(jsonEncode(map)),
+          throwsA(isA<ImportFormatException>()));
+    }
+    final empty = Ledger();
+    expect(
+        LedgerFile.parse(LedgerFile.export(empty)).apply(empty, 'device'), 0);
+  });
+
+  test('cross-contact transaction collision leaves original ledger untouched',
+      () {
+    final source = Ledger(
+        people: {'asha': _person('asha', 'Shared')},
+        entries: {'a': _entry('a', EntryKind.lent, 1000, 1)});
+    final local = Ledger(people: {
+      'b': _person('b', 'Shared')
+    }, entries: {
+      'a': LedgerEntry(
+          id: 'a',
+          personId: 'b',
+          kind: EntryKind.lent,
+          amountPaise: 20,
+          date: DateTime(2026))
+    });
+    final before = local.toJson();
+    expect(
+        () =>
+            LedgerFile.parse(LedgerFile.export(source)).apply(local, 'device'),
+        throwsA(isA<ImportFormatException>()));
+    expect(local.toJson(), before);
   });
 }

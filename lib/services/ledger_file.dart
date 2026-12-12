@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:uuid/uuid.dart';
 import '../models/ledger.dart';
+import '../models/expense_split.dart';
 import '../models/person.dart';
 
 /// Backup files use the "Who Owes Me" backup structure (version 2), so the
@@ -49,6 +50,8 @@ class LedgerFile {
                   if (e.note != null || e.kind.isRepayment)
                     'name': e.note ?? 'Settlement',
                   'iou_kind': e.kind.name,
+                  'iou_date': e.date.toUtc().toIso8601String(),
+                  'iou_note': e.note,
                   if (e.dueDate != null)
                     'iou_due_date': e.dueDate!.toIso8601String(),
                   if (e.splitGroupId != null) 'iou_split_group': e.splitGroupId,
@@ -59,6 +62,7 @@ class LedgerFile {
             'iou_color': p.avatarColorIndex,
             if (p.phone != null) 'iou_phone': p.phone,
             'iou_created': p.createdAt.toIso8601String(),
+            'iou_created_utc': p.createdAt.toUtc().toIso8601String(),
           }
       },
       'people_ids': [for (final p in people) p.id],
@@ -77,56 +81,123 @@ class LedgerFile {
       throw const ImportFormatException(
           'This is not an IOU Tracker or "Who Owes Me" backup.');
     }
-    final currencies = decoded['map_currencies'] as Map? ?? {};
+    try {
+      return _parseRows(decoded);
+    } on ImportFormatException {
+      rethrow;
+    } on Object {
+      throw const ImportFormatException(
+          'The backup contains an invalid field.');
+    }
+  }
+
+  static DateTime? _createdDate(Map row) {
+    final original = _optionalDate(row['iou_created']);
+    final instant = _optionalDate(row['iou_created_utc']);
+    return instant == null
+        ? original
+        : original?.isUtc == true
+            ? instant.toUtc()
+            : instant.toLocal();
+  }
+
+  static DateTime? _optionalDate(Object? raw) =>
+      raw == null ? null : DateTime.parse(raw as String);
+
+  static ImportPlan _parseRows(Map decoded) {
+    if (decoded['version'] != 2) {
+      throw const ImportFormatException('Unsupported backup version.');
+    }
+    final rows = decoded['map_people'] as Map;
+    final ids = decoded['people_ids'];
+    if (ids != null &&
+        (ids is! List ||
+            ids.length != rows.length ||
+            ids.toSet().length != rows.length ||
+            !ids.every(rows.containsKey))) {
+      throw const ImportFormatException('The contact list is incomplete.');
+    }
+    final currencies = decoded['map_currencies'] as Map;
     final skipped = <String, int>{};
     final people = <ImportPerson>[];
-    for (final row in (decoded['map_people'] as Map).values) {
-      if (row is! Map) continue;
-      final name = (row['name'] as String?)?.trim() ?? '';
-      if (name.isEmpty) continue;
+    final eventIds = <String>{};
+    for (final item in rows.entries) {
+      final row = item.value as Map;
+      final id = item.key as String;
+      final name = row['name'] as String;
+      if (id.trim().isEmpty ||
+          name.trim().isEmpty ||
+          (row['id'] != null && row['id'] != id)) {
+        throw const ImportFormatException('Invalid contact identity.');
+      }
       final person = ImportPerson(
-          id: row['id'] as String?,
+          id: id,
+          native: row.keys.any((k) => k.toString().startsWith('iou_')),
           name: name,
           colorIndex: row['iou_color'] as int?,
           phone: row['iou_phone'] as String?,
-          createdAt: DateTime.tryParse(row['iou_created'] as String? ?? ''));
+          createdAt: _createdDate(row));
       final seen = <String, int>{};
-      for (final e in row['events'] as List? ?? []) {
-        if (e is! Map || e['cents'] is! num || e['time'] is! num) continue;
-        final currency = currencies[e['currencyId']];
-        final symbol =
-            currency is Map ? currency['shortName'] as String? : null;
-        if (symbol != null && symbol != '₹') {
-          final label = (currency as Map)['name'] as String? ?? symbol;
+      for (final event in row['events'] as List) {
+        final e = event as Map;
+        final currencyId = e['currencyId'] as String;
+        final currency = currencies[currencyId];
+        if (currency is! Map || currency['shortName'] is! String) {
+          throw const ImportFormatException('Unknown transaction currency.');
+        }
+        if (currency['shortName'] != '₹') {
+          final label = (currency['name'] ?? currency['shortName']) as String;
           skipped.update(label, (n) => n + 1, ifAbsent: () => 1);
           continue;
         }
-        final signed = (e['cents'] as num).round();
-        if (signed == 0) continue;
-        final note = (e['name'] as String?)?.trim() ?? '';
-        final kind = EntryKind.values
-                .where((k) => k.name == e['iou_kind'] && k.sign * signed > 0)
-                .firstOrNull ??
-            (note.toLowerCase().contains('settle')
+        final signed = e['cents'] as int;
+        if (signed == 0 || signed < -maxEntryPaise || signed > maxEntryPaise) {
+          throw const ImportFormatException('Invalid transaction amount.');
+        }
+        final note = e['name'] as String? ?? '';
+        final nativeKind = e['iou_kind'] as String?;
+        final kind = nativeKind != null
+            ? EntryKind.values.byName(nativeKind)
+            : (note.toLowerCase().contains('settle')
                 ? (signed > 0 ? EntryKind.repaid : EntryKind.received)
                 : (signed > 0 ? EntryKind.lent : EntryKind.borrowed));
-        final time = (e['time'] as num).toInt();
-        // Files without event IDs still get the same ID on every import.
-        final key = '$name:$time:$signed';
+        if (kind.sign * signed < 0) {
+          throw const ImportFormatException(
+              'Transaction direction is inconsistent.');
+        }
+        final time = e['time'] as int;
+        final date = _optionalDate(e['iou_date'])?.toLocal() ??
+            DateTime.fromMillisecondsSinceEpoch(time);
+        if (date.millisecondsSinceEpoch != time) {
+          throw const ImportFormatException('Invalid transaction timestamp.');
+        }
+        final key = '${name.trim()}:$time:$signed';
         final n = seen.update(key, (v) => v + 1, ifAbsent: () => 0);
+        final legacyId = e['id'] == null
+            ? const Uuid().v5(Namespace.url.value, 'iou-import:$key:$n')
+            : null;
+        final eventId = e['id'] as String? ??
+            const Uuid()
+                .v5(Namespace.url.value, jsonEncode([id, time, signed, n]));
+        if (eventId.trim().isEmpty || !eventIds.add(eventId)) {
+          throw const ImportFormatException(
+              'Duplicate or empty transaction ID.');
+        }
         person.events.add(ImportEvent(
-            id: e['id'] as String? ??
-                const Uuid().v5(Namespace.url.value, 'iou-import:$key:$n'),
+            id: eventId,
+            legacyId: legacyId,
             kind: kind,
             amountPaise: signed.abs(),
-            date: DateTime.fromMillisecondsSinceEpoch(time),
-            note: note.isEmpty ||
-                    (kind.isRepayment &&
-                        note == 'Settlement' &&
-                        e['iou_kind'] != null)
-                ? null
-                : note,
-            dueDate: DateTime.tryParse(e['iou_due_date'] as String? ?? ''),
+            date: date,
+            note: e.containsKey('iou_note')
+                ? e['iou_note'] as String?
+                : (note.isEmpty ||
+                        (kind.isRepayment &&
+                            note == 'Settlement' &&
+                            nativeKind != null)
+                    ? null
+                    : note),
+            dueDate: _optionalDate(e['iou_due_date']),
             splitGroupId: e['iou_split_group'] as String?));
       }
       person.events.sort((a, b) => a.date.compareTo(b.date));
@@ -150,34 +221,52 @@ class ImportPlan {
   final Map<String, int> skippedCurrencies;
   int get entryCount => people.fold(0, (n, p) => n + p.events.length);
 
-  /// Adds what is not already in [book]: people are matched by ID, then by
-  /// name; transactions by ID, so importing the same file twice adds nothing.
-  /// Returns the number of transactions added.
-  int apply(Ledger book, String owner) {
-    const uuid = Uuid();
-    final byName = {
-      for (final p in book.people.values) p.name.trim().toLowerCase(): p.id
-    };
-    var added = 0;
+  /// Native IDs always designate distinct people. Legacy imports may link to
+  /// an existing contact only when the user chooses the destination.
+  ImportPreview preview(Ledger original, String owner,
+      {Map<String, String> links = const {},
+      Set<String> useIncoming = const {},
+      bool replace = false}) {
+    final book = replace ? Ledger() : original.copy();
+    final conflicts = <String, (LedgerEntry, LedgerEntry)>{};
+    var addedPeople = 0, addedEntries = 0, updated = 0;
+    final destinations = <String>{};
     for (final (index, p) in people.indexed) {
-      final id = (p.id != null && book.people.containsKey(p.id))
-          ? p.id!
-          : byName[p.name.toLowerCase()] ?? p.id ?? uuid.v4();
-      book.people.putIfAbsent(id, () {
-        byName[p.name.toLowerCase()] = id;
-        return Person(
+      if (!replace &&
+          !links.containsKey(p.id) &&
+          p.candidates(original).isNotEmpty) {
+        throw const ImportFormatException(
+            'Choose a destination for each matching contact.');
+      }
+      final id = replace ? p.id : links[p.id] ?? p.id;
+      if (!destinations.add(id) ||
+          (id != p.id &&
+              (p.native ||
+                  original.people.containsKey(p.id) ||
+                  !original.people.containsKey(id)))) {
+        throw const ImportFormatException(
+            'Choose a separate destination for each contact.');
+      }
+      if (!book.people.containsKey(id)) {
+        book.people[id] = Person(
             id: id,
             userId: owner,
             name: p.name,
             phone: p.phone,
             avatarColorIndex: p.colorIndex ?? index,
-            createdAt:
-                p.createdAt ?? p.events.firstOrNull?.date ?? DateTime.now());
-      });
+            createdAt: p.createdAt ??
+                p.events.firstOrNull?.date ??
+                DateTime.fromMillisecondsSinceEpoch(0));
+        addedPeople++;
+      }
       for (final e in p.events) {
-        if (book.entries.containsKey(e.id)) continue;
-        book.entries[e.id] = LedgerEntry(
-            id: e.id,
+        final legacy = book.entries[e.legacyId];
+        final entryId =
+            !book.entries.containsKey(e.id) && legacy?.personId == id
+                ? legacy!.id
+                : e.id;
+        final incoming = LedgerEntry(
+            id: entryId,
             personId: id,
             kind: e.kind,
             amountPaise: e.amountPaise,
@@ -185,32 +274,85 @@ class ImportPlan {
             note: e.note,
             dueDate: e.dueDate,
             splitGroupId: e.splitGroupId);
-        added++;
+        final local = book.entries[entryId];
+        if (local == null) {
+          book.entries[entryId] = incoming;
+          addedEntries++;
+        } else if (local.personId != id) {
+          throw const ImportFormatException(
+              'A transaction ID belongs to another contact. Review the destination or restore the complete file.');
+        } else if (jsonEncode(local.toJson()) !=
+            jsonEncode(incoming.toJson())) {
+          conflicts[entryId] = (local, incoming);
+          if (useIncoming.contains(entryId)) {
+            book.entries[entryId] = incoming;
+            updated++;
+          }
+        }
       }
     }
-    return added;
+    book.validate(owner);
+    return ImportPreview(book, addedPeople, addedEntries, updated, conflicts);
+  }
+
+  int apply(Ledger book, String owner, {Map<String, String> links = const {}}) {
+    final result = preview(book, owner, links: links);
+    result.writeTo(book);
+    return result.addedEntries;
+  }
+}
+
+class ImportPreview {
+  const ImportPreview(this.book, this.addedPeople, this.addedEntries,
+      this.updated, this.conflicts);
+  final Ledger book;
+  final int addedPeople, addedEntries, updated;
+  final Map<String, (LedgerEntry, LedgerEntry)> conflicts;
+  void writeTo(Ledger target) {
+    target.people
+      ..clear()
+      ..addAll(book.people);
+    target.entries
+      ..clear()
+      ..addAll(book.entries);
   }
 }
 
 class ImportPerson {
   ImportPerson(
-      {this.id,
+      {required this.id,
+      required this.native,
       required this.name,
       this.colorIndex,
       this.phone,
       this.createdAt});
-  final String? id;
+  final String id;
+  final bool native;
   final String name;
   final int? colorIndex;
   final String? phone;
   final DateTime? createdAt;
   final List<ImportEvent> events = [];
+  Iterable<Person> candidates(Ledger book) {
+    if (native || book.people.containsKey(id)) return [];
+    final owners = {
+      for (final e in events) ...[
+        book.entries[e.id]?.personId,
+        book.entries[e.legacyId]?.personId
+      ]
+    };
+    final normalized = name.trim().toLowerCase();
+    return book.people.values.where((p) =>
+        owners.contains(p.id) || p.name.trim().toLowerCase() == normalized);
+  }
+
   int get netPaise => events.fold(0, (n, e) => n + e.kind.sign * e.amountPaise);
 }
 
 class ImportEvent {
   const ImportEvent(
       {required this.id,
+      this.legacyId,
       required this.kind,
       required this.amountPaise,
       required this.date,
@@ -218,6 +360,7 @@ class ImportEvent {
       this.dueDate,
       this.splitGroupId});
   final String id;
+  final String? legacyId;
   final EntryKind kind;
   final int amountPaise;
   final DateTime date;

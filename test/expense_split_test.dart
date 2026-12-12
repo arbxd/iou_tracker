@@ -75,4 +75,21 @@ void main() {
             .validate,
         throwsFormatException);
   });
+  test('large totals split exactly and oversized individual shares are refused',
+      () {
+    final split = ExpenseSplit.equal('19999999999.98', {'a', 'b'});
+    split.validate();
+    expect(split.owedShares, {'a': maxEntryPaise, 'b': maxEntryPaise});
+    expect(ExpenseSplit.equal('20000000000', {'a', 'b'}).validate,
+        throwsFormatException);
+    expect(parsePaise('999999999999999999999999999.99'), 0);
+    for (var size = 2; size <= 24; size++) {
+      final ids = {for (var i = 0; i < size; i++) 'p$i'};
+      for (var total = size; total <= 500; total++) {
+        final shares = ExpenseSplit.equal(formatPaise(total, symbol: ''), ids);
+        expect(shares.allocatedPaise, total);
+        expect(shares.owedShares.values.last, total ~/ size);
+      }
+    }
+  });
 }

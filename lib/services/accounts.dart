@@ -39,13 +39,11 @@ class Accounts extends ChangeNotifier {
   Future<void>? _sdkReady;
 
   Future<void> start() async {
-    final prefs = _prefs = await SharedPreferences.getInstance();
     ledger = LedgerController(LocalLedgerStore(deviceOwner));
     unawaited(ledger.refresh());
     if (!supportsGoogle) return;
-    _sdkReady = GoogleSignIn.instance.initialize(
-        clientId: kIsWeb ? webClientId : null,
-        serverClientId: kIsWeb ? null : webClientId);
+    final prefs = _prefs = await SharedPreferences.getInstance();
+    _initializeGoogle().ignore();
     final id = prefs.getString(_idKey), email = prefs.getString(_emailKey);
     if (id != null && email != null) {
       google = GoogleUser(id, email);
@@ -53,10 +51,19 @@ class Accounts extends ChangeNotifier {
     }
   }
 
+  Future<void> _initializeGoogle() => _sdkReady ??= GoogleSignIn.instance
+          .initialize(
+              clientId: kIsWeb ? webClientId : null,
+              serverClientId: kIsWeb ? null : webClientId)
+          .catchError((Object error, StackTrace stack) {
+        _sdkReady = null;
+        Error.throwWithStackTrace(error, stack);
+      });
+
   /// Signs in and grants Drive access. Call it straight from a tap: browsers
   /// only allow the Google popup in response to one.
   Future<GoogleUser> connectGoogle() async {
-    await _sdkReady;
+    await _initializeGoogle();
     final GoogleUser user;
     if (kIsWeb) {
       final token = await GoogleSignIn.instance.authorizationClient
@@ -71,12 +78,12 @@ class Accounts extends ChangeNotifier {
     }
     final prefs = _prefs!;
     final previous = prefs.getString(_idKey);
+    await prefs.remove(_emailKey);
+    await ledger.connectDrive(_driveFor(user), newAccount: previous != user.id);
     await prefs.setString(_idKey, user.id);
     await prefs.setString(_emailKey, user.email);
     google = user;
     notifyListeners();
-    await ledger.connectDrive(_driveFor(user),
-        newAccount: previous != null && previous != user.id);
     return user;
   }
 
@@ -87,7 +94,7 @@ class Accounts extends ChangeNotifier {
     await ledger.connectDrive(null);
     notifyListeners();
     try {
-      await _sdkReady;
+      await _initializeGoogle();
       await GoogleSignIn.instance.signOut();
     } catch (_) {
       // Already disconnected here; ending the Google session is best effort.
@@ -97,7 +104,9 @@ class Accounts extends ChangeNotifier {
   static Future<GoogleUser> _whoIs(String token) async {
     final response = await http.get(
         Uri.https('openidconnect.googleapis.com', '/v1/userinfo'),
-        headers: {'Authorization': 'Bearer $token'});
+        headers: {
+          'Authorization': 'Bearer $token'
+        }).timeout(const Duration(seconds: 45));
     if (response.statusCode != 200) {
       throw StateError(
           'Could not read your Google account (${response.statusCode}).');
@@ -127,10 +136,14 @@ class Accounts extends ChangeNotifier {
 
   DriveBackup _driveFor(GoogleUser user) =>
       DriveBackup(user.id, user.email, (interactive) async {
-        if (google?.id != user.id) {
+        final prefs = _prefs!;
+        await prefs.reload();
+        if (google?.id != user.id ||
+            prefs.getString(_idKey) != user.id ||
+            prefs.getString(_emailKey) != user.email) {
           throw StateError('Google account changed.');
         }
-        await _sdkReady;
+        await _initializeGoogle();
         final GoogleSignInClientAuthorization? token;
         if (kIsWeb) {
           final client = GoogleSignIn.instance.authorizationClient;

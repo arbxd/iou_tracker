@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
 import '../../models/expense_split.dart';
 import '../../services/ledger_controller.dart';
@@ -90,9 +89,9 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
         padding: const EdgeInsets.all(24),
         children: [
           // Description
-          Text(
+          const Text(
             'What was the expense?',
-            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -106,9 +105,9 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
           const SizedBox(height: 20),
 
           // Total amount
-          Text(
+          const Text(
             'Total Amount (₹)',
-            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -117,7 +116,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
             ],
-            style: GoogleFonts.inter(fontSize: 28, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
             decoration: const InputDecoration(
               hintText: '0',
               prefixIcon: Padding(
@@ -134,10 +133,9 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
           // Split type toggle
           Row(
             children: [
-              Text(
+              const Text(
                 'Split type',
-                style: GoogleFonts.inter(
-                    fontSize: 14, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               const Spacer(),
               SegmentedButton<bool>(
@@ -159,9 +157,9 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
           const SizedBox(height: 16),
 
           // People selector
-          Text(
+          const Text(
             'Who is sharing this?',
-            style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 12),
 
@@ -173,14 +171,13 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Colors.grey.withValues(alpha: 0.15)),
               ),
-              child: Column(
+              child: const Column(
                 children: [
-                  const Icon(Icons.people_outline,
-                      size: 40, color: Colors.grey),
-                  const SizedBox(height: 8),
+                  Icon(Icons.people_outline, size: 40, color: Colors.grey),
+                  SizedBox(height: 8),
                   Text(
                     'Add people first from the People tab',
-                    style: GoogleFonts.inter(
+                    style: TextStyle(
                       fontSize: 14,
                       color: Colors.grey,
                     ),
@@ -248,7 +245,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                               '${split.sharesInPaise.length} people'
                               '${split.includesMe ? ' · you pay ${formatPaise(split.myPaise)}' : ''}'
                           : 'Assigned ${formatPaise(split.allocatedPaise)} of ${formatPaise(split.totalPaise)}',
-                      style: GoogleFonts.inter(
+                      style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                         color: AppTheme.accent,
@@ -330,7 +327,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                   children: [
                     Text(
                       name,
-                      style: GoogleFonts.inter(
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
                       ),
@@ -339,7 +336,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                       Text(
                         subtitle,
                         style:
-                            GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                            const TextStyle(fontSize: 12, color: Colors.grey),
                       ),
                   ],
                 ),
@@ -350,7 +347,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                   share != null)
                 Text(
                   formatPaise(share),
-                  style: GoogleFonts.inter(
+                  style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: AppTheme.primary,
@@ -369,7 +366,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                       FilteringTextInputFormatter.allow(
                           RegExp(r'^\d*\.?\d{0,2}')),
                     ],
-                    style: GoogleFonts.inter(
+                    style: const TextStyle(
                         fontSize: 14, fontWeight: FontWeight.w600),
                     decoration: const InputDecoration(
                       hintText: '₹0',

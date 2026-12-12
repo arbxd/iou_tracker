@@ -1,3 +1,5 @@
+const maxEntryPaise = 999999999999;
+
 class ExpenseSplit {
   /// Key for the user's own share. It counts towards the total but nobody
   /// owes it, so no ledger entry is made for it.
@@ -56,6 +58,10 @@ class ExpenseSplit {
     if (sharesInPaise.values.any((share) => share <= 0)) {
       throw const FormatException('Assign at least ₹0.01 to each person');
     }
+    if (owedShares.values.any((share) => share > maxEntryPaise)) {
+      throw const FormatException(
+          'A share exceeds the maximum transaction amount.');
+    }
     if (allocatedPaise != totalPaise) {
       throw FormatException('Shares must add up to ${formatPaise(totalPaise)}');
     }
@@ -68,7 +74,8 @@ int parsePaise(String text) {
   final match = _amountPattern.firstMatch(text.trim());
   if (match == null) return 0;
   final fraction = (match[2] ?? '').padRight(2, '0');
-  return int.tryParse('${match[1]}$fraction') ?? 0;
+  final value = int.tryParse('${match[1]}$fraction') ?? 0;
+  return value >= 0 && value <= 9007199254740991 ? value : 0;
 }
 
 String formatPaise(int paise, {String symbol = '₹'}) {

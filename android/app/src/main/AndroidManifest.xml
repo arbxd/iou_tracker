@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="iou_tracker"
+        android:label="IOU Tracker"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

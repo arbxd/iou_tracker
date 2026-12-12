@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
 import '../../services/ledger_controller.dart';
 import '../../models/expense_split.dart';
@@ -54,10 +53,9 @@ class _PeopleListScreenState extends State<PeopleListScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              Text(
+              const Text(
                 'Add Person',
-                style: GoogleFonts.inter(
-                    fontSize: 20, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 20),
               TextField(
@@ -176,7 +174,7 @@ class _PeopleListScreenState extends State<PeopleListScreen> {
                           _searchQuery.isEmpty
                               ? 'No people added yet'
                               : 'No results',
-                          style: GoogleFonts.inter(
+                          style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                             color: Colors.grey,
@@ -186,7 +184,7 @@ class _PeopleListScreenState extends State<PeopleListScreen> {
                           const SizedBox(height: 4),
                           Text(
                             'Tap + to add someone',
-                            style: GoogleFonts.inter(
+                            style: TextStyle(
                               fontSize: 14,
                               color: Colors.grey.withValues(alpha: 0.7),
                             ),
@@ -264,7 +262,7 @@ class _PersonTile extends StatelessWidget {
                     children: [
                       Text(
                         person.name,
-                        style: GoogleFonts.inter(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                           color: Theme.of(context).colorScheme.onSurface,
@@ -273,7 +271,7 @@ class _PersonTile extends StatelessWidget {
                       if (person.phone != null)
                         Text(
                           person.phone!,
-                          style: GoogleFonts.inter(
+                          style: const TextStyle(
                             fontSize: 13,
                             color: Colors.grey,
                           ),
@@ -287,7 +285,7 @@ class _PersonTile extends StatelessWidget {
                     children: [
                       Text(
                         '${balance > 0 ? '+' : '-'}${formatPaise(balance.abs())}',
-                        style: GoogleFonts.inter(
+                        style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: balance > 0
@@ -297,7 +295,7 @@ class _PersonTile extends StatelessWidget {
                       ),
                       Text(
                         balance > 0 ? 'owes you' : 'you owe',
-                        style: GoogleFonts.inter(
+                        style: const TextStyle(
                           fontSize: 11,
                           color: Colors.grey,
                         ),
@@ -305,9 +303,9 @@ class _PersonTile extends StatelessWidget {
                     ],
                   )
                 else
-                  Text(
+                  const Text(
                     'settled',
-                    style: GoogleFonts.inter(fontSize: 13, color: Colors.grey),
+                    style: TextStyle(fontSize: 13, color: Colors.grey),
                   ),
                 const SizedBox(width: 4),
                 const Icon(

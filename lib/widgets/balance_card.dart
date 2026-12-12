@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
 import '../models/expense_split.dart';
 
@@ -45,7 +44,7 @@ class BalanceCard extends StatelessWidget {
         children: [
           Text(
             'Net Balance',
-            style: GoogleFonts.inter(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w500,
               color: Colors.white.withValues(alpha: 0.7),
@@ -54,7 +53,7 @@ class BalanceCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '${net >= 0 ? '+' : ''}${formatPaise(net, symbol: currencySymbol)}',
-            style: GoogleFonts.inter(
+            style: const TextStyle(
               fontSize: 36,
               fontWeight: FontWeight.w800,
               color: Colors.white,
@@ -68,7 +67,7 @@ class BalanceCard extends StatelessWidget {
                     : owedToYouPaise == 0
                         ? 'All settled up!'
                         : 'Balances offset overall',
-            style: GoogleFonts.inter(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
               color: Colors.white.withValues(alpha: 0.6),
@@ -140,7 +139,7 @@ class _StatColumn extends StatelessWidget {
             const SizedBox(width: 4),
             Text(
               label,
-              style: GoogleFonts.inter(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
                 color: Colors.white.withValues(alpha: 0.6),
@@ -151,7 +150,7 @@ class _StatColumn extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           formatPaise(amount, symbol: currencySymbol),
-          style: GoogleFonts.inter(
+          style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
             color: Colors.white,

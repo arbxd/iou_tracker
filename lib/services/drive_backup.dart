@@ -15,6 +15,41 @@ class DriveRevision {
     final parents = {for (final r in all) ...r.parents};
     return all.where((r) => !parents.contains(r.version)).toList();
   }
+
+  /// Old clients infer heads solely from direct parent references. Removing a
+  /// middle snapshot would promote its retained parent to a false head. Only
+  /// offer the oldest contiguous prefix of a single validated linear history.
+  static List<DriveRevision> cleanupCandidates(
+      List<DriveRevision> all, DateTime now) {
+    if (all.length <= 20) return [];
+    final byVersion = {for (final r in all) r.version: r};
+    final tips = heads(all);
+    if (tips.length != 1 || byVersion.length != all.length) return [];
+    final newestFirst = <DriveRevision>[];
+    final visited = <String>{};
+    DriveRevision? node = tips.single;
+    while (node != null) {
+      if (!visited.add(node.version) || node.parents.length > 1) return [];
+      newestFirst.add(node);
+      node = byVersion[node.parents.firstOrNull];
+    }
+    if (newestFirst.length != all.length) return [];
+    final keep = newestFirst.take(20).map((r) => r.version).toSet();
+    final days = <DateTime>{}, months = <DateTime>{};
+    final today = now.toUtc();
+    final firstDay = DateTime.utc(today.year, today.month, today.day - 29);
+    final firstMonth = DateTime.utc(today.year, today.month - 11);
+    for (final r in newestFirst) {
+      final d = r.createdAt.toUtc();
+      final day = DateTime.utc(d.year, d.month, d.day);
+      final month = DateTime.utc(d.year, d.month);
+      if (!day.isBefore(firstDay) && days.add(day)) keep.add(r.version);
+      if (!month.isBefore(firstMonth) && months.add(month)) keep.add(r.version);
+    }
+    return newestFirst.reversed
+        .takeWhile((r) => !keep.contains(r.version))
+        .toList();
+  }
 }
 
 /// Google needs a tap before the app may use Drive again (on the web, after a
@@ -57,9 +92,13 @@ class DriveBackup {
       if (bearer != null) {
         await clearToken?.call(bearer.substring('Bearer '.length));
       }
-      throw StateError(
-          'Drive access expired. Reconnect in Settings → Google Drive.');
+      throw const DriveNeedsTap();
     }
+    if (response.statusCode == 403) {
+      throw StateError(
+          'Drive denied access. Check available storage and permissions, then reconnect if needed.');
+    }
+    if (response.statusCode == 204) return {};
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError(
           'Google Drive returned ${response.statusCode}. Check your connection and Drive access, then try again.');
@@ -118,6 +157,37 @@ class DriveBackup {
       page = data['nextPageToken'] as String?;
     } while (page != null);
     return results;
+  }
+
+  /// Deletes only the exact reviewed prefix, oldest first. Recheck the graph
+  /// between requests so a failed or interrupted cleanup is safe to review again.
+  Future<void> cleanup(List<DriveRevision> reviewed) async {
+    if (reviewed.isEmpty) return;
+    final heads = DriveRevision.heads(await list());
+    if (heads.length != 1) {
+      throw StateError('Review the competing backups first.');
+    }
+    // Confirm the copy retained as current can actually be restored.
+    await download(heads.single, owner);
+    for (final r in reviewed) {
+      final current = await list();
+      final tips = DriveRevision.heads(current);
+      if (tips.length != 1 || tips.single.fileId != heads.single.fileId) {
+        throw StateError('Drive history changed. Review cleanup again.');
+      }
+      final candidates =
+          DriveRevision.cleanupCandidates(current, DateTime.now());
+      if (candidates.isEmpty ||
+          candidates.first.fileId != r.fileId ||
+          candidates.first.version != r.version) {
+        throw StateError('Drive history changed. Review cleanup again.');
+      }
+      final uri =
+          Uri.https('www.googleapis.com', '/drive/v3/files/${r.fileId}');
+      await _response(await _client
+          .delete(uri, headers: await _authorized())
+          .timeout(_timeout));
+    }
   }
 
   Future<void> upload(Ledger book, String version, Set<String> parents) async {

@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../config/theme.dart';
 
 class PersonAvatar extends StatelessWidget {
@@ -27,7 +26,7 @@ class PersonAvatar extends StatelessWidget {
       child: Center(
         child: Text(
           initials,
-          style: GoogleFonts.inter(
+          style: TextStyle(
             fontSize: size * 0.36,
             fontWeight: FontWeight.w700,
             color: color,

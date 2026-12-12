@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
 import '../../services/accounts.dart';
 import '../../services/ledger_controller.dart';
@@ -69,11 +68,11 @@ class DashboardScreen extends StatelessWidget {
             const SizedBox(height: 28),
 
             // Recent activity
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
               child: Text(
                 'Recent Activity',
-                style: GoogleFonts.inter(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
@@ -96,9 +95,9 @@ class DashboardScreen extends StatelessWidget {
                       color: Colors.grey.withValues(alpha: 0.4),
                     ),
                     const SizedBox(height: 12),
-                    Text(
+                    const Text(
                       'No transactions yet',
-                      style: GoogleFonts.inter(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                         color: Colors.grey,
@@ -107,7 +106,7 @@ class DashboardScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       'Add a person and start tracking',
-                      style: GoogleFonts.inter(
+                      style: TextStyle(
                         fontSize: 14,
                         color: Colors.grey.withValues(alpha: 0.7),
                       ),
@@ -182,7 +181,7 @@ class _QuickAction extends StatelessWidget {
             const SizedBox(width: 8),
             Text(
               label,
-              style: GoogleFonts.inter(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: color,
@@ -213,13 +212,13 @@ class _RestoreCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Used IOU Tracker before?',
-                      style: GoogleFonts.inter(
-                          fontSize: 15, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 4),
-                  Text('Restore your people and transactions from a backup.',
+                  const Text('Used IOU Tracker before?',
                       style:
-                          GoogleFonts.inter(fontSize: 13, color: Colors.grey)),
+                          TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  const Text(
+                      'Restore your people and transactions from a backup.',
+                      style: TextStyle(fontSize: 13, color: Colors.grey)),
                   const SizedBox(height: 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
                     if (Accounts.supportsGoogle && accounts.google == null)

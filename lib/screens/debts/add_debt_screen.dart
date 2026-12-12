@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../config/theme.dart';
 import '../../models/person.dart';
@@ -117,7 +116,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
       _showSnack('Please select a person');
       return;
     }
-    if (amount <= 0 || amount > 999999999999) {
+    if (amount <= 0 || amount > maxEntryPaise) {
       _showSnack('Please enter a valid amount');
       return;
     }
@@ -289,7 +288,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                           child: Center(
                             child: Text(
                               _repayment ? 'They paid me' : 'I Lent',
-                              style: GoogleFonts.inter(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: _kind == _firstKind
@@ -316,7 +315,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                           child: Center(
                             child: Text(
                               _repayment ? 'I paid them' : 'I Borrowed',
-                              style: GoogleFonts.inter(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
                                 color: _kind == _secondKind
@@ -334,10 +333,9 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
               const SizedBox(height: 24),
 
               // Person selector
-              Text(
+              const Text(
                 'Person',
-                style: GoogleFonts.inter(
-                    fontSize: 14, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               Row(
@@ -381,10 +379,9 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                               .balances[_selectedPerson!.id] ??
                           0))),
             // Amount
-            Text(
+            const Text(
               'Amount (₹)',
-              style:
-                  GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -394,7 +391,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
               ],
-              style: GoogleFonts.inter(
+              style: const TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w700,
               ),
@@ -411,10 +408,9 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
             const SizedBox(height: 20),
 
             // Description
-            Text(
+            const Text(
               'What for? (optional)',
-              style:
-                  GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -450,7 +446,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                           tag.toLowerCase();
                   return ActionChip(
                     label: Text(tag),
-                    labelStyle: GoogleFonts.inter(
+                    labelStyle: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                       color: isSelected ? Colors.white : null,
@@ -477,10 +473,9 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
             const SizedBox(height: 20),
 
             // When it happened
-            Text(
+            const Text(
               'When (optional)',
-              style:
-                  GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             InkWell(
@@ -500,7 +495,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                       _when != null
                           ? DateFormat('d MMM yyyy, h:mm a').format(_when!)
                           : 'Now',
-                      style: GoogleFonts.inter(fontSize: 15),
+                      style: const TextStyle(fontSize: 15),
                     ),
                     const Spacer(),
                     if (_when != null)
@@ -517,10 +512,9 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
 
             // Due date
             if (!_repayment) ...[
-              Text(
+              const Text(
                 'Due date (optional)',
-                style: GoogleFonts.inter(
-                    fontSize: 14, fontWeight: FontWeight.w600),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               InkWell(
@@ -540,7 +534,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                         _dueDate != null
                             ? DateFormat('d MMMM yyyy').format(_dueDate!)
                             : 'No due date',
-                        style: GoogleFonts.inter(fontSize: 15),
+                        style: const TextStyle(fontSize: 15),
                       ),
                       const Spacer(),
                       if (_dueDate != null)
@@ -585,7 +579,7 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
                                 : _kind == EntryKind.lent
                                     ? 'Record — They owe me'
                                     : 'Record — I owe them',
-                        style: GoogleFonts.inter(
+                        style: const TextStyle(
                             fontSize: 16, fontWeight: FontWeight.w600),
                       ),
               ),

@@ -13,6 +13,7 @@ class DriveSettingsScreen extends StatefulWidget {
 
 class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
   bool _busy = false;
+  DriveBackup? _listedDrive;
   String? _message;
   List<DriveRevision> _revisions = [];
   Set<String>? _conflictingHeads;
@@ -40,11 +41,13 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
   }
 
   Future<void> _list(LedgerController ledger) async {
-    final all = await ledger.drive!.list();
-    if (!mounted) return;
+    final drive = ledger.drive!;
+    final all = await drive.list();
+    if (!mounted || drive != ledger.drive) return;
     final heads = DriveRevision.heads(all).map((r) => r.version).toSet();
     final base = ledger.snapshot!.backedUpVersion;
     setState(() {
+      _listedDrive = drive;
       _revisions = all;
       _conflictingHeads = (heads.length > 1 ||
               (heads.isNotEmpty && !heads.contains(base)) ||
@@ -70,7 +73,8 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
       false;
 
   Future<void> _backup(LedgerController ledger) async {
-    final heads = _conflictingHeads;
+    final drive = ledger.drive!;
+    final heads = drive == _listedDrive ? _conflictingHeads : null;
     if (heads != null &&
         !await _confirm(
             'Use this device’s copy?',
@@ -78,21 +82,23 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
             'Use this copy')) {
       return;
     }
-    await ledger.drive!.headers(true);
+    await drive.headers(true);
     try {
-      await ledger.backUp(reviewedHeads: heads);
+      await ledger.backUp(reviewedHeads: heads, expectedDrive: drive);
     } on DriveConflict {
       await _list(ledger);
       rethrow;
     }
     await _list(ledger);
     if (mounted) {
-      setState(
-          () => _message = 'Backed up to your private Google Drive folder.');
+      setState(() => _message = ledger.hasUnbackedChanges
+          ? 'Snapshot backed up. Newer edits are pending.'
+          : 'Backed up to your private Google Drive folder.');
     }
   }
 
   Future<void> _restore(LedgerController ledger, DriveRevision revision) async {
+    final drive = _listedDrive!;
     final snapshot = ledger.snapshot!;
     final dirty = snapshot.version != 'empty' &&
         snapshot.version != snapshot.backedUpVersion;
@@ -103,13 +109,41 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
         'Restore')) {
       return;
     }
-    await ledger.drive!.headers(true);
-    await ledger.restore(revision, snapshot.version);
+    await drive.headers(true);
+    await ledger.restore(revision, snapshot.version, expectedDrive: drive);
     await _list(ledger);
     if (mounted) {
       setState(() => _message = _conflictingHeads == null
           ? 'Restored to this device.'
           : 'Restored to this device. Choose “Use this device’s copy” to also make it the current Drive backup.');
+    }
+  }
+
+  Future<void> _cleanup(LedgerController ledger) async {
+    final drive = ledger.drive!;
+    await drive.headers(true);
+    final all = await drive.list();
+    final candidates = DriveRevision.cleanupCandidates(all, DateTime.now());
+    if (!mounted || drive != ledger.drive) return;
+    if (candidates.isEmpty) {
+      setState(() => _message = 'No older backups can be safely removed.');
+      return;
+    }
+    final date = DateFormat('d MMM yyyy');
+    if (!await _confirm(
+        'Delete older Drive backups?',
+        'Permanently delete the oldest ${candidates.length} of ${all.length} backups for ${drive.email}, dated ${date.format(candidates.first.createdAt)} through ${date.format(candidates.last.createdAt)}? The latest 20, daily copies for 30 days, monthly copies for 12 months and their connecting history are kept.',
+        'Delete older backups')) {
+      return;
+    }
+    if (drive != ledger.drive) throw StateError('Google account changed.');
+    try {
+      await drive.cleanup(candidates);
+    } finally {
+      if (drive == ledger.drive) await _list(ledger);
+    }
+    if (mounted) {
+      setState(() => _message = 'Removed ${candidates.length} older backups.');
     }
   }
 
@@ -149,7 +183,10 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
                           await l.drive!.headers(true);
                           await _list(l);
                         }),
-                child: const Text('Find backups'))
+                child: const Text('Find backups')),
+            TextButton(
+                onPressed: _busy ? null : () => _run(_cleanup),
+                child: const Text('Review backup cleanup'))
           ]),
           if (_busy) const LinearProgressIndicator(),
           if (_message != null || ledger.backupMessage != null)
@@ -159,17 +196,19 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
           if (_conflictingHeads != null)
             const Text(
                 'The Drive history differs from this device. Restore a backup below, or keep this device’s copy.'),
-          for (final revision in _revisions)
-            ListTile(
-                leading: const Icon(Icons.history),
-                title: Text(DateFormat('d MMM yyyy, h:mm:ss a')
-                    .format(revision.createdAt)),
-                subtitle: Text(
-                    '${revision.people} people · ${revision.entries} transactions'),
-                trailing: TextButton(
-                    onPressed:
-                        _busy ? null : () => _run((l) => _restore(l, revision)),
-                    child: const Text('Restore'))),
+          if (_listedDrive == ledger.drive)
+            for (final revision in _revisions)
+              ListTile(
+                  leading: const Icon(Icons.history),
+                  title: Text(DateFormat('d MMM yyyy, h:mm:ss a')
+                      .format(revision.createdAt)),
+                  subtitle: Text(
+                      '${revision.people} people · ${revision.entries} transactions'),
+                  trailing: TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => _run((l) => _restore(l, revision)),
+                      child: const Text('Restore'))),
         ]));
   }
 }

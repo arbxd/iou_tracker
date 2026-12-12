@@ -9,7 +9,7 @@ import 'drive_backup.dart';
 import 'ledger_store.dart';
 
 class LedgerController extends ChangeNotifier {
-  LedgerController(this.store, {DriveBackup? drive}) : _drive = drive;
+  LedgerController(this.store, {this._drive});
   final LedgerStore store;
   DriveBackup? _drive;
 
@@ -86,7 +86,7 @@ class LedgerController extends ChangeNotifier {
       _driveLock.synchronized(() async {
         _backupTimer?.cancel();
         _drive?.close();
-        _drive = next;
+        _drive = null;
         backupMessage = null;
         backupNeedsTap = false;
         if (newAccount) {
@@ -97,20 +97,20 @@ class LedgerController extends ChangeNotifier {
             }
           });
         }
+        _drive = next;
         _notify();
         if (hasUnbackedChanges) _scheduleBackup();
       });
 
   void _scheduleBackup() {
-    if (_drive == null || _closed) return;
+    if (_drive == null || _closed || backupNeedsTap) return;
+    final scheduledDrive = _drive;
     _backupTimer?.cancel();
     _backupTimer = Timer(const Duration(seconds: 3), () async {
       try {
-        await backUp();
-      } catch (e) {
-        backupMessage = e.toString();
-        backupNeedsTap = e is DriveNeedsTap;
-        _notify();
+        await backUp(expectedDrive: scheduledDrive);
+      } catch (_) {
+        // Manual and automatic failures are reported by backUp.
       }
     });
   }
@@ -151,46 +151,57 @@ class LedgerController extends ChangeNotifier {
       });
 
   /// Only an explicit user choice can supersede branches not in our baseline.
-  Future<void> backUp({Set<String>? reviewedHeads}) =>
+  Future<void> backUp(
+          {Set<String>? reviewedHeads, DriveBackup? expectedDrive}) =>
       _driveLock.synchronized(() async {
         final drive = _drive;
+        if (expectedDrive != null && !identical(expectedDrive, drive)) {
+          throw StateError('Google account changed. Review the backups again.');
+        }
         if (_closed || drive == null) return;
-        final current = snapshot!;
-        final heads = DriveRevision.heads(await drive.list());
-        final versions = heads.map((h) => h.version).toSet();
-        final alreadyUploaded =
-            versions.length == 1 && versions.contains(current.version);
-        if (!alreadyUploaded) {
-          final baseline = current.backedUpVersion;
-          final expected = reviewedHeads ?? {if (baseline != null) baseline};
-          if (expected.length != versions.length ||
-              !expected.containsAll(versions)) {
-            throw DriveConflict(heads);
+        try {
+          final current = snapshot!;
+          final heads = DriveRevision.heads(await drive.list());
+          final versions = heads.map((h) => h.version).toSet();
+          final alreadyUploaded =
+              versions.length == 1 && versions.contains(current.version);
+          if (!alreadyUploaded) {
+            final baseline = current.backedUpVersion;
+            final expected = reviewedHeads ?? {if (baseline != null) baseline};
+            if (expected.length != versions.length ||
+                !expected.containsAll(versions)) {
+              throw DriveConflict(heads);
+            }
           }
-        }
-        // A resolution can restore older contents, but must create a new child
-        // version instead of making an ancestor its own descendant.
-        final version = !alreadyUploaded &&
-                (reviewedHeads != null || current.version == 'empty')
-            ? uuid.v4()
-            : current.version;
-        if (!alreadyUploaded) {
-          await drive.upload(current.book, version, versions);
-        }
-        await _lock.synchronized(() async {
-          final latest = snapshot!;
-          // Edits made while offline or while the upload ran are still pending;
-          // only advance the backup baseline, never replace their contents.
-          final localVersion =
-              latest.version == current.version ? version : latest.version;
-          await _save(
-              latest.version,
-              LedgerSnapshot(latest.book, localVersion,
-                  backedUpVersion: version));
-          backupMessage = null;
-          backupNeedsTap = false;
+          // A resolution can restore older contents, but must create a new child
+          // version instead of making an ancestor its own descendant.
+          final version = !alreadyUploaded &&
+                  (reviewedHeads != null || current.version == 'empty')
+              ? uuid.v4()
+              : current.version;
+          if (!alreadyUploaded) {
+            await drive.upload(current.book, version, versions);
+          }
+          await _lock.synchronized(() async {
+            final latest = snapshot!;
+            // Edits made while offline or while the upload ran are still pending;
+            // only advance the backup baseline, never replace their contents.
+            final localVersion =
+                latest.version == current.version ? version : latest.version;
+            await _save(
+                latest.version,
+                LedgerSnapshot(latest.book, localVersion,
+                    backedUpVersion: version));
+            backupMessage = null;
+            backupNeedsTap = false;
+            _notify();
+          });
+        } catch (e) {
+          backupMessage = e.toString();
+          backupNeedsTap = e is DriveNeedsTap;
           _notify();
-        });
+          rethrow;
+        }
       });
 
   /// Asks Google for access (call from a tap), then backs up.
@@ -198,27 +209,33 @@ class LedgerController extends ChangeNotifier {
     final drive = _drive;
     if (drive == null) throw StateError('Connect Google first.');
     await drive.headers(true);
-    await backUp(reviewedHeads: reviewedHeads);
+    await backUp(reviewedHeads: reviewedHeads, expectedDrive: drive);
   }
 
   bool get isEmpty =>
       snapshot == null ||
       (snapshot!.book.people.isEmpty && snapshot!.book.entries.isEmpty);
 
-  Future<void> restore(DriveRevision revision, String expected) =>
+  Future<void> restore(DriveRevision revision, String expected,
+          {DriveBackup? expectedDrive}) =>
       _driveLock.synchronized(() async {
         final drive = _drive;
-        if (drive == null) throw StateError('Connect Google first.');
+        if (drive == null ||
+            (expectedDrive != null && drive != expectedDrive)) {
+          throw StateError('Google account changed. Review the backups again.');
+        }
         if (snapshot!.version != expected) throw LedgerChanged();
         final restored = await drive.download(revision, owner);
         await _lock.synchronized(() async {
           if (snapshot!.version != expected) throw LedgerChanged();
           _backupTimer?.cancel();
-          backupMessage = null;
           await _save(
               expected,
               LedgerSnapshot(restored, revision.version,
                   backedUpVersion: revision.version));
+          backupNeedsTap = false;
+          backupMessage = null;
+          _notify();
         });
       });
 

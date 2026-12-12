@@ -105,7 +105,7 @@ class Ledger {
       if (!people.containsKey(entry.personId) ||
           entry.id.isEmpty ||
           entry.amountPaise <= 0 ||
-          entry.amountPaise > 999999999999) {
+          entry.amountPaise > maxEntryPaise) {
         throw const FormatException('Invalid transaction in ledger.');
       }
     }

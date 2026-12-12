@@ -62,7 +62,11 @@ class BackupCrypto {
     } catch (_) {
       throw const FormatException('This protected backup is damaged.');
     }
-    if (iterations < 1 || iterations > 10000000) {
+    if (salt.length != 16 ||
+        nonce.length != 12 ||
+        mac.length != 16 ||
+        iterations < 1 ||
+        iterations > 10000000) {
       throw const FormatException('This protected backup is damaged.');
     }
     final key = await _key(password, salt, iterations);

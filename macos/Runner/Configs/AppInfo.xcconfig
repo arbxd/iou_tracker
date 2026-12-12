@@ -11,4 +11,4 @@ PRODUCT_NAME = iou_tracker
 PRODUCT_BUNDLE_IDENTIFIER = com.example.iouTracker
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.example. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 IOU Tracker contributors. All rights reserved.

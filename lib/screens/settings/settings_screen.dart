@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../config/theme.dart';
 import '../../services/accounts.dart';
 import '../../services/ledger_controller.dart';
@@ -51,8 +50,10 @@ class SettingsScreen extends StatelessWidget {
             : ledger.backupMessage != null
                 ? 'Backup needs attention'
                 : ledger.hasUnbackedChanges
-                    ? 'Backing up to Google Drive…'
-                    : 'Backed up to Google Drive';
+                    ? 'Changes awaiting backup'
+                    : ledger.snapshot?.backedUpVersion != null
+                        ? 'Backed up to Google Drive'
+                        : 'No backup yet';
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
@@ -95,7 +96,7 @@ class SettingsScreen extends StatelessWidget {
                     children: [
                       Text(
                         status,
-                        style: GoogleFonts.inter(
+                        style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
@@ -104,7 +105,7 @@ class SettingsScreen extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         google?.email ?? 'No account needed',
-                        style: GoogleFonts.inter(
+                        style: TextStyle(
                           fontSize: 13,
                           color: Colors.white.withValues(alpha: 0.8),
                         ),
@@ -218,7 +219,7 @@ class SettingsScreen extends StatelessWidget {
       padding: const EdgeInsets.only(left: 4),
       child: Text(
         title,
-        style: GoogleFonts.inter(
+        style: const TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
           color: Colors.grey,
@@ -249,11 +250,11 @@ class SettingsScreen extends StatelessWidget {
         ),
         title: Text(
           title,
-          style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w500),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w500),
         ),
         subtitle: subtitle != null
             ? Text(subtitle,
-                style: GoogleFonts.inter(fontSize: 12, color: Colors.grey))
+                style: const TextStyle(fontSize: 12, color: Colors.grey))
             : null,
         trailing: trailing ??
             (onTap != null
