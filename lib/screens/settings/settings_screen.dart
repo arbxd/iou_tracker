@@ -6,6 +6,7 @@ import '../../config/app_info.dart';
 import '../../config/theme.dart';
 import '../../services/accounts.dart';
 import '../../services/ledger_controller.dart';
+import '../../services/privacy_controller.dart';
 import '../../services/theme_controller.dart';
 import '../../widgets/debt_tile.dart';
 import '../../widgets/ui_kit.dart';
@@ -270,6 +271,39 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (PrivacyController.supported) ...[
+            const SectionHeader('Privacy'),
+            TileGroup(
+              children: [
+                ValueListenableBuilder<bool>(
+                  valueListenable: PrivacyController.hideInRecents,
+                  builder: (context, hide, _) => SwitchListTile(
+                    secondary: Icon(
+                      Icons.visibility_off_outlined,
+                      color: scheme.primary,
+                    ),
+                    title: const Text('Hide in recent apps'),
+                    subtitle: const Text(
+                      'Blank the app in the app switcher. Also blocks '
+                      'screenshots',
+                    ),
+                    value: hide,
+                    onChanged: (value) async {
+                      try {
+                        await PrivacyController.set(value);
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Could not change it: $e')),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SectionHeader('About'),
           TileGroup(
             children: [
