@@ -53,8 +53,11 @@ class PersonDetailScreen extends StatelessWidget {
         book.people.remove(person.id);
       }, expected: version);
       if (context.mounted) Navigator.pop(context);
-      showUndoSnackBar(messenger, 'Deleted ${person.name}',
-          () => ledger.undoDelete(person: person, entries: removed));
+      showUndoSnackBar(
+        messenger,
+        'Deleted ${person.name}',
+        () => ledger.undoDelete(person: person, entries: removed),
+      );
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
@@ -105,7 +108,9 @@ class PersonDetailScreen extends StatelessWidget {
             tooltip: 'More',
             itemBuilder: (_) => const [
               PopupMenuItem(
-                  value: 'statement', child: Text('Export statement (CSV)')),
+                value: 'statement',
+                child: Text('Export statement (CSV)'),
+              ),
               PopupMenuItem(value: 'delete', child: Text('Delete person')),
             ],
             onSelected: (value) => value == 'statement'
@@ -234,18 +239,18 @@ class _PersonActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ButtonPair(
-        first: FilledButton.icon(
-          onPressed: onRepayment,
-          icon: const Icon(Icons.payments_outlined),
-          label: const Text('Record repayment'),
-        ),
-        second: Tooltip(
-          message: settleHint,
-          child: OutlinedButton.icon(
-            onPressed: onSettle,
-            icon: const Icon(Icons.done_all_rounded),
-            label: const Text('Settle up'),
-          ),
-        ),
-      );
+    first: FilledButton.icon(
+      onPressed: onRepayment,
+      icon: const Icon(Icons.payments_outlined),
+      label: const Text('Record repayment'),
+    ),
+    second: Tooltip(
+      message: settleHint,
+      child: OutlinedButton.icon(
+        onPressed: onSettle,
+        icon: const Icon(Icons.done_all_rounded),
+        label: const Text('Settle up'),
+      ),
+    ),
+  );
 }

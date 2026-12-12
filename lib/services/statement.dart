@@ -89,15 +89,19 @@ class Statement {
     final today = DateTime(now.year, now.month, now.day);
     final overdue = book
         .history(personId)
-        .where((e) =>
-            e.kind == EntryKind.lent &&
-            e.dueDate != null &&
-            e.dueDate!.isBefore(today))
+        .where(
+          (e) =>
+              e.kind == EntryKind.lent &&
+              e.dueDate != null &&
+              e.dueDate!.isBefore(today),
+        )
         .toList();
     if (overdue.isNotEmpty) {
       final oldest = overdue.last;
-      lines.add('${oldest.note == null ? 'Part of it' : '"${oldest.note}"'}'
-          ' was due on ${DateFormat('d MMM').format(oldest.dueDate!)}.');
+      lines.add(
+        '${oldest.note == null ? 'Part of it' : '"${oldest.note}"'}'
+        ' was due on ${DateFormat('d MMM').format(oldest.dueDate!)}.',
+      );
     }
     lines.add('Thanks!');
     return lines.join(' ');

@@ -24,38 +24,53 @@ class _Store implements LedgerStore {
 
 void main() {
   final asha = Person(
-      id: 'a',
-      userId: 'test',
-      name: 'Asha',
-      avatarColorIndex: 0,
-      createdAt: DateTime(2026));
+    id: 'a',
+    userId: 'test',
+    name: 'Asha',
+    avatarColorIndex: 0,
+    createdAt: DateTime(2026),
+  );
 
-  Future<(LedgerController, _Store)> open(WidgetTester tester,
-      {bool withPerson = true}) async {
-    final store = _Store(LedgerSnapshot(
-        Ledger(people: {'a': asha}, entries: {
-          'l': LedgerEntry(
+  Future<(LedgerController, _Store)> open(
+    WidgetTester tester, {
+    bool withPerson = true,
+  }) async {
+    final store = _Store(
+      LedgerSnapshot(
+        Ledger(
+          people: {'a': asha},
+          entries: {
+            'l': LedgerEntry(
               id: 'l',
               personId: 'a',
               kind: EntryKind.lent,
               amountPaise: 50000,
-              date: DateTime(2026))
-        }),
-        'v'));
+              date: DateTime(2026),
+            ),
+          },
+        ),
+        'v',
+      ),
+    );
     final ledger = LedgerController(store);
     await ledger.refresh();
     await tester.binding.setSurfaceSize(const Size(420, 1200));
-    await tester.pumpWidget(LedgerScope(
+    await tester.pumpWidget(
+      LedgerScope(
         controller: ledger,
         child: MaterialApp(
-            theme: AppTheme.lightTheme,
-            home: AddDebtScreen(preselectedPerson: withPerson ? asha : null))));
+          theme: AppTheme.lightTheme,
+          home: AddDebtScreen(preselectedPerson: withPerson ? asha : null),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     return (ledger, store);
   }
 
-  testWidgets('shows the balance after saving and validates inline',
-      (tester) async {
+  testWidgets('shows the balance after saving and validates inline', (
+    tester,
+  ) async {
     final (ledger, store) = await open(tester);
     await tester.tap(find.text('Save · they owe you'));
     await tester.pump();
@@ -79,13 +94,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.saves, 1);
     final saved = ledger.book.entries.values.firstWhere((e) => e.id != 'l');
-    expect((saved.kind, saved.amountPaise, saved.note),
-        (EntryKind.borrowed, 80000, 'Train tickets'));
+    expect(
+      (saved.kind, saved.amountPaise, saved.note),
+      (EntryKind.borrowed, 80000, 'Train tickets'),
+    );
     expect(ledger.book.balances['a'], -30000);
   });
 
-  testWidgets('without a person, saving asks for one and keeps the amount',
-      (tester) async {
+  testWidgets('without a person, saving asks for one and keeps the amount', (
+    tester,
+  ) async {
     final (_, store) = await open(tester, withPerson: false);
     await tester.enterText(find.byType(TextField).first, '120.50');
     await tester.tap(find.text('Save · they owe you'));
@@ -93,7 +111,8 @@ void main() {
     expect(find.text('Choose a person'), findsWidgets);
     expect(store.saves, 0);
     expect(
-        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
-        '120.50');
+      tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+      '120.50',
+    );
   });
 }

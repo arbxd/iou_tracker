@@ -1,12 +1,13 @@
 import 'package:sembast/sembast.dart';
 import 'package:uuid/uuid.dart';
+
 import '../models/ledger.dart';
 import 'ledger_store.dart';
 import 'local_db_io.dart' if (dart.library.js_interop) 'local_db_web.dart';
 
 class LocalLedgerStore implements LedgerStore {
   LocalLedgerStore(this.owner, {Future<Database>? database})
-      : _injected = database;
+    : _injected = database;
   @override
   final String owner;
   final Future<Database>? _injected;
@@ -34,9 +35,10 @@ class LocalLedgerStore implements LedgerStore {
     _lastWrite = row?['write_id'] as String?;
     if (row == null) return LedgerSnapshot(Ledger(), 'empty');
     return LedgerSnapshot(
-        Ledger.fromJson(Map<String, dynamic>.from(row['book'] as Map), owner),
-        row['version'] as String,
-        backedUpVersion: row['backup'] as String?);
+      Ledger.fromJson(Map<String, dynamic>.from(row['book'] as Map), owner),
+      row['version'] as String,
+      backedUpVersion: row['backup'] as String?,
+    );
   }
 
   @override
@@ -52,7 +54,7 @@ class LocalLedgerStore implements LedgerStore {
         'write_id': writeId,
         'version': next.version,
         'book': next.book.toJson(),
-        'backup': next.backedUpVersion
+        'backup': next.backedUpVersion,
       });
     });
     _lastWrite = writeId;

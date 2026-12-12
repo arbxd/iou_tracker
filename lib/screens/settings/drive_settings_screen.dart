@@ -1,6 +1,7 @@
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+
 import '../../services/accounts.dart';
 import '../../services/drive_backup.dart';
 import '../../services/ledger_controller.dart';
@@ -29,9 +30,11 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
       await action(ledger);
     } on GoogleSignInException catch (e) {
       if (mounted) {
-        setState(() => _message = e.code == GoogleSignInExceptionCode.canceled
-            ? 'Google Drive access was not granted. Tap Back up now and choose Allow.'
-            : 'Google Drive access failed: ${e.description ?? e.code.name}');
+        setState(
+          () => _message = e.code == GoogleSignInExceptionCode.canceled
+              ? 'Google Drive access was not granted. Tap Back up now and choose Allow.'
+              : 'Google Drive access failed: ${e.description ?? e.code.name}',
+        );
       }
     } catch (e) {
       if (mounted) setState(() => _message = e.toString());
@@ -49,7 +52,8 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
     setState(() {
       _listedDrive = drive;
       _revisions = all;
-      _conflictingHeads = (heads.length > 1 ||
+      _conflictingHeads =
+          (heads.length > 1 ||
               (heads.isNotEmpty && !heads.contains(base)) ||
               (heads.isEmpty && base != null))
           ? heads
@@ -60,16 +64,22 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
 
   Future<bool> _confirm(String title, String message, String button) async =>
       await showDialog<bool>(
-          context: context,
-          builder: (ctx) =>
-              AlertDialog(title: Text(title), content: Text(message), actions: [
-                TextButton(
-                    onPressed: () => Navigator.pop(ctx, false),
-                    child: const Text('Cancel')),
-                FilledButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(button)),
-              ])) ??
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(button),
+            ),
+          ],
+        ),
+      ) ??
       false;
 
   Future<void> _backup(LedgerController ledger) async {
@@ -77,9 +87,10 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
     final heads = drive == _listedDrive ? _conflictingHeads : null;
     if (heads != null &&
         !await _confirm(
-            'Use this device’s copy?',
-            'Other Drive backups differ. Make this device’s ledger the current backup? Previous copies will still be available.',
-            'Use this copy')) {
+          'Use this device’s copy?',
+          'Other Drive backups differ. Make this device’s ledger the current backup? Previous copies will still be available.',
+          'Use this copy',
+        )) {
       return;
     }
     await drive.headers(true);
@@ -91,31 +102,36 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
     }
     await _list(ledger);
     if (mounted) {
-      setState(() => _message = ledger.hasUnbackedChanges
-          ? 'Snapshot backed up. Newer edits are pending.'
-          : 'Backed up to your private Google Drive folder.');
+      setState(
+        () => _message = ledger.hasUnbackedChanges
+            ? 'Snapshot backed up. Newer edits are pending.'
+            : 'Backed up to your private Google Drive folder.',
+      );
     }
   }
 
   Future<void> _restore(LedgerController ledger, DriveRevision revision) async {
     final drive = _listedDrive!;
     final snapshot = ledger.snapshot!;
-    final dirty = snapshot.version != 'empty' &&
+    final dirty =
+        snapshot.version != 'empty' &&
         snapshot.version != snapshot.backedUpVersion;
     if (!await _confirm(
-        'Restore this backup?',
-        'Replace this device’s ${snapshot.book.people.length} people and ${snapshot.book.entries.length} transactions with ${revision.people} people and ${revision.entries} transactions?'
-            '${dirty ? '\n\nThis device has changes that are not backed up.' : ''}',
-        'Restore')) {
+      'Restore this backup?',
+      'Replace this device’s ${snapshot.book.people.length} people and ${snapshot.book.entries.length} transactions with ${revision.people} people and ${revision.entries} transactions?'
+          '${dirty ? '\n\nThis device has changes that are not backed up.' : ''}',
+      'Restore',
+    )) {
       return;
     }
     await drive.headers(true);
     await ledger.restore(revision, snapshot.version, expectedDrive: drive);
     await _list(ledger);
     if (mounted) {
-      setState(() => _message = _conflictingHeads == null
-          ? 'Restored to this device.'
-          : 'Restored to this device. Choose “Use this device’s copy” to also make it the current Drive backup.');
+      setState(
+        () =>
+            _message = _conflictingHeads == null ? 'Restored to this device.' : 'Restored to this device. Choose “Use this device’s copy” to also make it the current Drive backup.',
+      );
     }
   }
 
@@ -131,9 +147,10 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
     }
     final date = DateFormat('d MMM yyyy');
     if (!await _confirm(
-        'Delete older Drive backups?',
-        'Permanently delete the oldest ${candidates.length} of ${all.length} backups for ${drive.email}, dated ${date.format(candidates.first.createdAt)} through ${date.format(candidates.last.createdAt)}? The latest 20, daily copies for 30 days, monthly copies for 12 months and their connecting history are kept.',
-        'Delete older backups')) {
+      'Delete older Drive backups?',
+      'Permanently delete the oldest ${candidates.length} of ${all.length} backups for ${drive.email}, dated ${date.format(candidates.first.createdAt)} through ${date.format(candidates.last.createdAt)}? The latest 20, daily copies for 30 days, monthly copies for 12 months and their connecting history are kept.',
+      'Delete older backups',
+    )) {
       return;
     }
     if (drive != ledger.drive) throw StateError('Google account changed.');
@@ -153,62 +170,88 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
     final saved = ledger.snapshot!.backedUpVersion == ledger.snapshot!.version;
     if (ledger.drive == null) {
       return Scaffold(
-          appBar: AppBar(title: const Text('Google Drive')),
-          body: const Padding(
-              padding: EdgeInsets.all(20),
-              child: Text('Google is not connected. Connect it in Settings.')));
+        appBar: AppBar(title: const Text('Google Drive')),
+        body: const Padding(
+          padding: EdgeInsets.all(20),
+          child: Text('Google is not connected. Connect it in Settings.'),
+        ),
+      );
     }
     return Scaffold(
-        appBar: AppBar(title: const Text('Google Drive')),
-        body: ListView(padding: const EdgeInsets.all(20), children: [
-          Text(accounts.google?.email ?? '',
-              style: Theme.of(context).textTheme.titleMedium),
+      appBar: AppBar(title: const Text('Google Drive')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(
+            accounts.google?.email ?? '',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
-          Text(saved
-              ? 'This device’s ledger is backed up.'
-              : 'Your ledger is saved on this device.'),
+          Text(
+            saved
+                ? 'This device’s ledger is backed up.'
+                : 'Your ledger is saved on this device.',
+          ),
           const Text(
-              'Allow private app-folder access to back up after edits. On another device, choose a backup to restore.'),
+            'Allow private app-folder access to back up after edits. On another device, choose a backup to restore.',
+          ),
           const SizedBox(height: 16),
-          Wrap(spacing: 8, children: [
-            FilledButton(
+          Wrap(
+            spacing: 8,
+            children: [
+              FilledButton(
                 onPressed: _busy ? null : () => _run(_backup),
-                child: Text(_conflictingHeads == null
-                    ? 'Back up now'
-                    : 'Use this device’s copy')),
-            OutlinedButton(
+                child: Text(
+                  _conflictingHeads == null
+                      ? 'Back up now'
+                      : 'Use this device’s copy',
+                ),
+              ),
+              OutlinedButton(
                 onPressed: _busy
                     ? null
                     : () => _run((l) async {
-                          await l.drive!.headers(true);
-                          await _list(l);
-                        }),
-                child: const Text('Find backups')),
-            TextButton(
+                        await l.drive!.headers(true);
+                        await _list(l);
+                      }),
+                child: const Text('Find backups'),
+              ),
+              TextButton(
                 onPressed: _busy ? null : () => _run(_cleanup),
-                child: const Text('Review backup cleanup'))
-          ]),
+                child: const Text('Review backup cleanup'),
+              ),
+            ],
+          ),
           if (_busy) const LinearProgressIndicator(),
           if (_message != null || ledger.backupMessage != null)
             Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(_message ?? ledger.backupMessage!)),
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(_message ?? ledger.backupMessage!),
+            ),
           if (_conflictingHeads != null)
             const Text(
-                'The Drive history differs from this device. Restore a backup below, or keep this device’s copy.'),
+              'The Drive history differs from this device. Restore a backup below, or keep this device’s copy.',
+            ),
           if (_listedDrive == ledger.drive)
             for (final revision in _revisions)
               ListTile(
-                  leading: const Icon(Icons.history),
-                  title: Text(DateFormat('d MMM yyyy, h:mm:ss a')
-                      .format(revision.createdAt)),
-                  subtitle: Text(
-                      '${revision.people} people · ${revision.entries} transactions'),
-                  trailing: TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _run((l) => _restore(l, revision)),
-                      child: const Text('Restore'))),
-        ]));
+                leading: const Icon(Icons.history),
+                title: Text(
+                  DateFormat('d MMM yyyy, h:mm:ss a')
+                      .format(revision.createdAt),
+                ),
+                subtitle: Text(
+                  '${revision.people} people · ${revision.entries} transactions',
+                ),
+                trailing: TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => _run((l) => _restore(l, revision)),
+                  child: const Text('Restore'),
+                ),
+              ),
+        ],
+      ),
+    );
   }
 }

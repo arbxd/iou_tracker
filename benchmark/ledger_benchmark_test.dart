@@ -27,26 +27,29 @@ Ledger makeLedger(int count, {int people = 200}) {
   final book = Ledger();
   for (var i = 0; i < people; i++) {
     book.people['p$i'] = Person(
-        id: 'p$i',
-        userId: owner,
-        name: 'Person number $i',
-        phone: i.isEven ? '+91 98765 ${i.toString().padLeft(5, '0')}' : null,
-        avatarColorIndex: i % 12,
-        createdAt: DateTime(2020));
+      id: 'p$i',
+      userId: owner,
+      name: 'Person number $i',
+      phone: i.isEven ? '+91 98765 ${i.toString().padLeft(5, '0')}' : null,
+      avatarColorIndex: i % 12,
+      createdAt: DateTime(2020),
+    );
   }
   final start = DateTime(2020).millisecondsSinceEpoch;
   for (var i = 0; i < count; i++) {
     final id = 'e${i.toString().padLeft(6, '0')}';
     book.entries[id] = LedgerEntry(
-        id: id,
-        personId: 'p${rng.nextInt(people)}',
-        kind: EntryKind.values[rng.nextInt(4)],
-        amountPaise: 100 + rng.nextInt(5000000),
-        date: DateTime.fromMillisecondsSinceEpoch(
-            start + rng.nextInt(6 * 365 * 86400) * 1000),
-        note: i % 3 == 0 ? null : 'Dinner and cab number $i',
-        dueDate: i % 10 == 0 ? DateTime(2027) : null,
-        splitGroupId: i % 7 == 0 ? 'g${i ~/ 7}' : null);
+      id: id,
+      personId: 'p${rng.nextInt(people)}',
+      kind: EntryKind.values[rng.nextInt(4)],
+      amountPaise: 100 + rng.nextInt(5000000),
+      date: DateTime.fromMillisecondsSinceEpoch(
+        start + rng.nextInt(6 * 365 * 86400) * 1000,
+      ),
+      note: i % 3 == 0 ? null : 'Dinner and cab number $i',
+      dueDate: i % 10 == 0 ? DateTime(2027) : null,
+      splitGroupId: i % 7 == 0 ? 'g${i ~/ 7}' : null,
+    );
   }
   return book;
 }
@@ -68,7 +71,8 @@ void main() {
   test('ledger benchmark', () async {
     final rows = <String>[];
     void report(int n, String op, double ms) {
-      final line = '${n.toString().padLeft(6)}  ${op.padRight(34)} '
+      final line =
+          '${n.toString().padLeft(6)}  ${op.padRight(34)} '
           '${ms.toStringAsFixed(2).padLeft(10)} ms';
       rows.add(line);
       // ignore: avoid_print
@@ -85,52 +89,90 @@ void main() {
       await ledger.refresh();
       var nextId = 0;
 
-      report(n, 'load (read + parse)', await time(() async {
-        await store.read();
-      }));
-      report(n, 'add one transaction (save)', await time(() async {
-        await ledger.change((b) {
-          final id = 'new${nextId++}';
-          b.entries[id] = LedgerEntry(
+      report(
+        n,
+        'load (read + parse)',
+        await time(() async {
+          await store.read();
+        }),
+      );
+      report(
+        n,
+        'add one transaction (save)',
+        await time(() async {
+          await ledger.change((b) {
+            final id = 'new${nextId++}';
+            b.entries[id] = LedgerEntry(
               id: id,
               personId: 'p1',
               kind: EntryKind.lent,
               amountPaise: 500,
-              date: DateTime(2026));
-        });
-      }));
+              date: DateTime(2026),
+            );
+          });
+        }),
+      );
       final b = ledger.book;
       report(n, 'balances (all people)', await time(() async => b.balances));
       report(n, 'history() all, sorted', await time(() async => b.history()));
       report(n, 'history(person)', await time(() async => b.history('p1')));
-      report(n, 'dashboard data', await time(() async {
-        b.history();
-        b.balances;
-        overdueBalances(b, DateTime(2026, 6));
-      }));
+      report(
+        n,
+        'dashboard data',
+        await time(() async {
+          b.history();
+          b.balances;
+          overdueBalances(b, DateTime(2026, 6));
+        }),
+      );
       final all = b.history();
-      report(n, 'search "dinner 4"', await time(() async {
-        filterHistory(all, b.people, query: 'dinner 4');
-      }));
-      report(n, 'search amount "12"', await time(() async {
-        filterHistory(all, b.people, query: '12');
-      }));
+      report(
+        n,
+        'search "dinner 4"',
+        await time(() async {
+          filterHistory(all, b.people, query: 'dinner 4');
+        }),
+      );
+      report(
+        n,
+        'search amount "12"',
+        await time(() async {
+          filterHistory(all, b.people, query: '12');
+        }),
+      );
       final mine = b.history('p1');
-      report(n, 'balance chart series (person)',
-          await time(() async => balanceSeries(mine, DateTime(2026, 6))));
+      report(
+        n,
+        'balance chart series (person)',
+        await time(() async => balanceSeries(mine, DateTime(2026, 6))),
+      );
       String? exported;
-      report(n, 'export file', await time(() async {
-        exported = LedgerFile.export(b);
-      }));
-      report(n, 'import parse + preview (replace)', await time(() async {
-        LedgerFile.parse(exported!).preview(Ledger(), owner, replace: true);
-      }));
-      report(n, 'jsonEncode whole ledger', await time(() async {
-        jsonEncode(b.toJson());
-      }));
+      report(
+        n,
+        'export file',
+        await time(() async {
+          exported = LedgerFile.export(b);
+        }),
+      );
+      report(
+        n,
+        'import parse + preview (replace)',
+        await time(() async {
+          LedgerFile.parse(exported!).preview(Ledger(), owner, replace: true);
+        }),
+      );
+      report(
+        n,
+        'jsonEncode whole ledger',
+        await time(() async {
+          jsonEncode(b.toJson());
+        }),
+      );
       final size = await File('${dir.path}/b.db').length();
-      rows.add('$n  db file after ${nextId + 1} saves: '
-          '${(size / 1024 / 1024).toStringAsFixed(1)} MB');
+      rows.add(
+        '$n  db file after ${nextId + 1} saves: '
+        '${(size / 1024 / 1024).toStringAsFixed(1)} MB',
+      );
       // ignore: avoid_print
       print(rows.last);
       ledger.dispose();

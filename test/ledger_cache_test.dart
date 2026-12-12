@@ -4,21 +4,28 @@ import 'package:iou_tracker/models/person.dart';
 import 'package:iou_tracker/screens/history/transaction_history_screen.dart';
 
 Person person(String id) => Person(
-    id: id, userId: 'me', name: id, avatarColorIndex: 0, createdAt: DateTime(2026));
+  id: id,
+  userId: 'me',
+  name: id,
+  avatarColorIndex: 0,
+  createdAt: DateTime(2026),
+);
 
 LedgerEntry entry(String id, String personId, int paise, {int day = 1}) =>
     LedgerEntry(
-        id: id,
-        personId: personId,
-        kind: EntryKind.lent,
-        amountPaise: paise,
-        date: DateTime(2026, 1, day));
+      id: id,
+      personId: personId,
+      kind: EntryKind.lent,
+      amountPaise: paise,
+      date: DateTime(2026, 1, day),
+    );
 
 void main() {
   test('cached balances and history follow every kind of change', () {
     final book = Ledger(
-        people: {'a': person('a'), 'b': person('b')},
-        entries: {'1': entry('1', 'a', 100, day: 1)});
+      people: {'a': person('a'), 'b': person('b')},
+      entries: {'1': entry('1', 'a', 100, day: 1)},
+    );
     expect(book.balances, {'a': 100, 'b': 0});
     expect(book.history('b'), isEmpty);
 
@@ -46,7 +53,9 @@ void main() {
 
   test('a copy does not share caches or changes with the original', () {
     final book = Ledger(
-        people: {'a': person('a')}, entries: {'1': entry('1', 'a', 100)});
+      people: {'a': person('a')},
+      entries: {'1': entry('1', 'a', 100)},
+    );
     expect(book.balances['a'], 100);
     final next = book.copy()..entries['2'] = entry('2', 'a', 50);
     expect(next.balances['a'], 150);
@@ -56,7 +65,9 @@ void main() {
 
   test('derived data is read-only', () {
     final book = Ledger(
-        people: {'a': person('a')}, entries: {'1': entry('1', 'a', 100)});
+      people: {'a': person('a')},
+      entries: {'1': entry('1', 'a', 100)},
+    );
     expect(() => book.history().clear(), throwsUnsupportedError);
     expect(() => book.history('a').clear(), throwsUnsupportedError);
     expect(() => book.balances['a'] = 0, throwsUnsupportedError);

@@ -37,11 +37,7 @@ class Person {
     };
   }
 
-  Person copyWith({
-    String? name,
-    String? phone,
-    int? avatarColorIndex,
-  }) {
+  Person copyWith({String? name, String? phone, int? avatarColorIndex}) {
     return Person(
       id: id,
       userId: userId,

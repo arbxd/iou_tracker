@@ -1,4 +1,5 @@
 import '../utils/money_format.dart';
+
 const maxEntryPaise = 999999999999;
 
 class ExpenseSplit {
@@ -10,12 +11,15 @@ class ExpenseSplit {
   final Map<String, int> sharesInPaise;
 
   ExpenseSplit._(this.totalPaise, Map<String, int> shares)
-      : sharesInPaise = Map.unmodifiable(shares);
+    : sharesInPaise = Map.unmodifiable(shares);
 
   /// Splits [total] equally. With [includeMe] the user takes one share too,
   /// placed last so any leftover paise fall on the others.
-  factory ExpenseSplit.equal(String total, Set<String> personIds,
-      {bool includeMe = false}) {
+  factory ExpenseSplit.equal(
+    String total,
+    Set<String> personIds, {
+    bool includeMe = false,
+  }) {
     final totalPaise = parsePaise(total);
     final ids = [...personIds.where((id) => id != me), if (includeMe) me];
     if (ids.isEmpty) return ExpenseSplit._(totalPaise, {});
@@ -34,9 +38,9 @@ class ExpenseSplit {
 
   /// The shares other people owe: everything except the user's own.
   Map<String, int> get owedShares => {
-        for (final e in sharesInPaise.entries)
-          if (e.key != me) e.key: e.value
-      };
+    for (final e in sharesInPaise.entries)
+      if (e.key != me) e.key: e.value,
+  };
 
   factory ExpenseSplit.custom(String total, Map<String, String> amounts) {
     return ExpenseSplit._(parsePaise(total), {
@@ -52,16 +56,19 @@ class ExpenseSplit {
       throw const FormatException('Please enter a valid total amount');
     }
     if (owedShares.isEmpty || sharesInPaise.length < 2) {
-      throw FormatException(includesMe
-          ? 'Select at least 1 person to split with'
-          : 'Select at least 2 people to split');
+      throw FormatException(
+        includesMe
+            ? 'Select at least 1 person to split with'
+            : 'Select at least 2 people to split',
+      );
     }
     if (sharesInPaise.values.any((share) => share <= 0)) {
       throw const FormatException('Assign at least ₹0.01 to each person');
     }
     if (owedShares.values.any((share) => share > maxEntryPaise)) {
       throw const FormatException(
-          'A share exceeds the maximum transaction amount.');
+        'A share exceeds the maximum transaction amount.',
+      );
     }
     if (allocatedPaise != totalPaise) {
       throw FormatException('Shares must add up to ${formatMoney(totalPaise)}');

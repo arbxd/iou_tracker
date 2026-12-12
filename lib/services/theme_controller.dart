@@ -7,8 +7,9 @@ class ThemeController {
 
   static const _prefsKey = 'theme_mode';
 
-  static final ValueNotifier<ThemeMode> mode =
-      ValueNotifier<ThemeMode>(ThemeMode.system);
+  static final ValueNotifier<ThemeMode> mode = ValueNotifier<ThemeMode>(
+    ThemeMode.system,
+  );
 
   /// Loads the saved choice. Call once before runApp.
   static Future<void> load() async {
@@ -23,7 +24,7 @@ class ThemeController {
   }
 
   static ThemeMode _parse(String? name) => ThemeMode.values.firstWhere(
-        (m) => m.name == name,
-        orElse: () => ThemeMode.system,
-      );
+    (m) => m.name == name,
+    orElse: () => ThemeMode.system,
+  );
 }

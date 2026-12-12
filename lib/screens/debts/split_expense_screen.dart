@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../../config/theme.dart';
 import '../../models/expense_split.dart';
 import '../../models/person.dart';
@@ -41,8 +42,11 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
 
   ExpenseSplit get _split {
     if (_equalSplit) {
-      return ExpenseSplit.equal(_amountController.text, _selectedIds,
-          includeMe: _includeMe);
+      return ExpenseSplit.equal(
+        _amountController.text,
+        _selectedIds,
+        includeMe: _includeMe,
+      );
     }
     return ExpenseSplit.custom(_amountController.text, {
       if (_includeMe)
@@ -80,9 +84,14 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
       HapticFeedback.lightImpact();
       final messenger = ScaffoldMessenger.of(context);
       Navigator.pop(context, true);
-      messenger.showSnackBar(SnackBar(
-          content: Text('Split ${formatMoney(split.totalPaise)} between '
-              '${split.sharesInPaise.length} people')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Split ${formatMoney(split.totalPaise)} between '
+            '${split.sharesInPaise.length} people',
+          ),
+        ),
+      );
     } on FormatException catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -99,15 +108,15 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
   }
 
   void _toggle(String id) => setState(() {
-        if (id == ExpenseSplit.me) {
-          _includeMe = !_includeMe;
-          if (!_includeMe) _customAmounts.remove(id)?.dispose();
-        } else if (!_selectedIds.remove(id)) {
-          _selectedIds.add(id);
-        } else {
-          _customAmounts.remove(id)?.dispose();
-        }
-      });
+    if (id == ExpenseSplit.me) {
+      _includeMe = !_includeMe;
+      if (!_includeMe) _customAmounts.remove(id)?.dispose();
+    } else if (!_selectedIds.remove(id)) {
+      _selectedIds.add(id);
+    } else {
+      _customAmounts.remove(id)?.dispose();
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -118,10 +127,12 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
     final q = _search.text.trim().toLowerCase();
     // Selected people stay visible while searching.
     final people = everyone
-        .where((p) =>
-            q.isEmpty ||
-            _selectedIds.contains(p.id) ||
-            p.name.toLowerCase().contains(q))
+        .where(
+          (p) =>
+              q.isEmpty ||
+              _selectedIds.contains(p.id) ||
+              p.name.toLowerCase().contains(q),
+        )
         .toList();
 
     return Scaffold(
@@ -159,16 +170,18 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
               FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
             ],
             style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w700,
-                fontFeatures: Ui.tabular),
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              fontFeatures: Ui.tabular,
+            ),
             decoration: const InputDecoration(
               hintText: '0',
               prefixIcon: Padding(
                 padding: EdgeInsets.only(left: 16, right: 8),
-                child: Text('₹',
-                    style:
-                        TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+                child: Text(
+                  '₹',
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+                ),
               ),
               prefixIconConstraints: BoxConstraints(minWidth: 0),
             ),
@@ -181,11 +194,14 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
             spacing: 12,
             runSpacing: 8,
             children: [
-              Text('Split',
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant)),
+              Text(
+                'Split',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
               SegmentedButton<bool>(
                 showSelectedIcon: false,
                 segments: const [
@@ -199,7 +215,8 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
             ],
           ),
           SectionHeader(
-              'Who is sharing? (${split.sharesInPaise.length} selected)'),
+            'Who is sharing? (${split.sharesInPaise.length} selected)',
+          ),
           if (everyone.isEmpty)
             const EmptyState(
               icon: Icons.people_outline_rounded,
@@ -221,32 +238,37 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
             ],
             Card(
               clipBehavior: Clip.antiAlias,
-              child: Column(children: [
-                _shareRow(
-                  id: ExpenseSplit.me,
-                  selected: _includeMe,
-                  split: split,
-                  avatar: const PersonAvatar(
-                      initials: 'Me', colorIndex: 0, size: 40),
-                  name: 'Me',
-                  subtitle: 'Include your own share',
-                ),
-                for (final person in people) ...[
-                  const Divider(indent: 68),
+              child: Column(
+                children: [
                   _shareRow(
-                    id: person.id,
-                    selected: _selectedIds.contains(person.id),
+                    id: ExpenseSplit.me,
+                    selected: _includeMe,
                     split: split,
-                    avatar: PersonAvatar(
-                      initials: person.initials,
-                      colorIndex: person.avatarColorIndex,
+                    avatar: const PersonAvatar(
+                      initials: 'Me',
+                      colorIndex: 0,
                       size: 40,
                     ),
-                    name: person.name,
-                    subtitle: _duplicateHint(person, everyone),
+                    name: 'Me',
+                    subtitle: 'Include your own share',
                   ),
+                  for (final person in people) ...[
+                    const Divider(indent: 68),
+                    _shareRow(
+                      id: person.id,
+                      selected: _selectedIds.contains(person.id),
+                      split: split,
+                      avatar: PersonAvatar(
+                        initials: person.initials,
+                        colorIndex: person.avatarColorIndex,
+                        size: 40,
+                      ),
+                      name: person.name,
+                      subtitle: _duplicateHint(person, everyone),
+                    ),
+                  ],
                 ],
-              ]),
+              ),
             ),
           ],
         ],
@@ -288,20 +310,26 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(name,
-                            maxLines: 1,
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        if (subtitle != null)
+                          Text(
+                            subtitle,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: scheme.onSurface)),
-                        if (subtitle != null)
-                          Text(subtitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  color: scheme.onSurfaceVariant)),
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -330,25 +358,32 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                       width: (row.maxWidth * 0.35).clamp(80, 120),
                       child: TextField(
                         controller: _customAmounts.putIfAbsent(
-                            id, TextEditingController.new),
+                          id,
+                          TextEditingController.new,
+                        ),
                         onChanged: (_) => setState(() {}),
                         keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true),
+                          decimal: true,
+                        ),
                         inputFormatters: [
                           FilteringTextInputFormatter.allow(
-                              RegExp(r'^\d*\.?\d{0,2}')),
+                            RegExp(r'^\d*\.?\d{0,2}'),
+                          ),
                         ],
                         textAlign: TextAlign.end,
                         style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: Ui.tabular),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: Ui.tabular,
+                        ),
                         decoration: InputDecoration(
                           hintText: '0',
                           prefixText: '₹ ',
                           isDense: true,
                           contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 10),
+                            horizontal: 10,
+                            vertical: 10,
+                          ),
                           semanticCounterText: 'Share for $name',
                         ),
                       ),
@@ -374,13 +409,16 @@ class _Label extends StatelessWidget {
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(left: 4, bottom: 6),
-        child: Text(text,
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context).colorScheme.onSurfaceVariant)),
-      );
+    padding: const EdgeInsets.only(left: 4, bottom: 6),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
 }
 
 /// Pinned under the form: the live split, what is left to assign, why it
@@ -410,19 +448,19 @@ class _SummaryBar extends StatelessWidget {
     final (String? line, Color tone) = !ready
         ? (null, scheme.onSurfaceVariant)
         : !equal && left != 0
-            ? (
-                left > 0
-                    ? '${formatMoney(left)} left to assign'
-                    : '${formatMoney(-left)} more than the total',
-                colors.warning
-              )
-            : (
-                '${formatMoney(split.totalPaise)} split between '
-                    '${split.sharesInPaise.length} people'
-                    '${split.includesMe ? ' · you pay ${formatMoney(split.myPaise)}' : ''}'
-                    ' · others owe you ${formatMoney(others)}',
-                scheme.onSurfaceVariant
-              );
+        ? (
+            left > 0
+                ? '${formatMoney(left)} left to assign'
+                : '${formatMoney(-left)} more than the total',
+            colors.warning,
+          )
+        : (
+            '${formatMoney(split.totalPaise)} split between '
+                '${split.sharesInPaise.length} people'
+                '${split.includesMe ? ' · you pay ${formatMoney(split.myPaise)}' : ''}'
+                ' · others owe you ${formatMoney(others)}',
+            scheme.onSurfaceVariant,
+          );
     // The blocking reason, unless the line above already says it.
     final reason = !equal && ready && left != 0 ? null : problem;
 
@@ -432,7 +470,8 @@ class _SummaryBar extends StatelessWidget {
         top: false,
         child: Container(
           decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: scheme.outlineVariant))),
+            border: Border(top: BorderSide(color: scheme.outlineVariant)),
+          ),
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
           // Sized to its content: a bare Center would fill the whole screen.
           child: Align(
@@ -441,44 +480,56 @@ class _SummaryBar extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: Ui.maxContentWidth),
               child: Semantics(
                 liveRegion: true,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (line != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        line,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: tone),
-                      ),
-                    ),
-                  if (reason != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(reason,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (line != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          line,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                              fontSize: 12, color: scheme.onSurfaceVariant)),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: tone,
+                          ),
+                        ),
+                      ),
+                    if (reason != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          reason,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: loading || problem != null ? null : onSubmit,
+                        icon: loading
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.call_split_rounded),
+                        label: Text(
+                          split.totalPaise > 0
+                              ? 'Split ${formatMoney(split.totalPaise)}'
+                              : 'Split',
+                        ),
+                      ),
                     ),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: loading || problem != null ? null : onSubmit,
-                      icon: loading
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child:
-                                  CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.call_split_rounded),
-                      label: Text(split.totalPaise > 0
-                          ? 'Split ${formatMoney(split.totalPaise)}'
-                          : 'Split'),
-                    ),
-                  ),
-                ]),
+                  ],
+                ),
               ),
             ),
           ),

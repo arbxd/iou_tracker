@@ -256,7 +256,10 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: scheme.surfaceContainerHigh,
-        hintStyle: TextStyle(fontFamily: 'Inter', color: scheme.onSurfaceVariant),
+        hintStyle: TextStyle(
+          fontFamily: 'Inter',
+          color: scheme.onSurfaceVariant,
+        ),
         border: OutlineInputBorder(
           borderRadius: fieldRadius,
           borderSide: BorderSide.none,
@@ -287,7 +290,11 @@ class AppTheme {
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 20),
           shape: RoundedRectangleBorder(borderRadius: fieldRadius),
-          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -298,7 +305,11 @@ class AppTheme {
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: fieldRadius),
-          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+            fontFamily: 'Inter',
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -326,16 +337,23 @@ class AppTheme {
       // Selection reads as brand purple everywhere, like the nav indicator.
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
-          textStyle: const WidgetStatePropertyAll(TextStyle(
-              fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w600)),
-          backgroundColor: WidgetStateProperty.resolveWith((s) =>
-              s.contains(WidgetState.selected)
-                  ? scheme.primaryContainer
-                  : Colors.transparent),
-          foregroundColor: WidgetStateProperty.resolveWith((s) =>
-              s.contains(WidgetState.selected)
-                  ? scheme.onPrimaryContainer
-                  : scheme.onSurface),
+          textStyle: const WidgetStatePropertyAll(
+            TextStyle(
+              fontFamily: 'Inter',
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected)
+                ? scheme.primaryContainer
+                : Colors.transparent,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected)
+                ? scheme.onPrimaryContainer
+                : scheme.onSurface,
+          ),
           side: WidgetStatePropertyAll(BorderSide(color: scheme.outline)),
         ),
       ),
@@ -343,7 +361,10 @@ class AppTheme {
         selectedColor: scheme.primaryContainer,
         checkmarkColor: scheme.onPrimaryContainer,
         labelStyle: TextStyle(
-            fontFamily: 'Inter', fontSize: 14, color: scheme.onSurface),
+          fontFamily: 'Inter',
+          fontSize: 14,
+          color: scheme.onSurface,
+        ),
         side: BorderSide(color: scheme.outlineVariant),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Ui.radiusSmall),

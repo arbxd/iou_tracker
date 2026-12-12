@@ -120,10 +120,10 @@ void main() {
     'shell': () => const HomeShell(),
     'add debt': () => const AddDebtScreen(),
     'repayment': () => AddDebtScreen(
-          preselectedPerson: _book().people['long']!,
-          repayment: true,
-          settle: true,
-        ),
+      preselectedPerson: _book().people['long']!,
+      repayment: true,
+      settle: true,
+    ),
     'split': () => const SplitExpenseScreen(),
     'transaction': () => const DebtDetailScreen(entryId: 'e1'),
   };

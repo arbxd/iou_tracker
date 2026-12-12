@@ -233,14 +233,14 @@ class SettingsScreen extends StatelessWidget {
             ],
           ),
           if (google != null || Accounts.supportsGoogle)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-            child: Text(
-              'Google Drive keeps backup copies; it does not sync live '
-              'between devices. To move to a new device, restore there.',
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+              child: Text(
+                'Google Drive keeps backup copies; it does not sync live '
+                'between devices. To move to a new device, restore there.',
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
             ),
-          ),
           const SectionHeader('Appearance'),
           ValueListenableBuilder<ThemeMode>(
             valueListenable: ThemeController.mode,

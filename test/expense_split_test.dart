@@ -49,8 +49,11 @@ void main() {
   test('including me adds my share, leftover paise go to the others', () {
     final split = ExpenseSplit.equal('100', {'sam', 'alex'}, includeMe: true);
     split.validate();
-    expect(split.sharesInPaise,
-        {'sam': 3334, 'alex': 3333, ExpenseSplit.me: 3333});
+    expect(split.sharesInPaise, {
+      'sam': 3334,
+      'alex': 3333,
+      ExpenseSplit.me: 3333,
+    });
     expect(split.myPaise, 3333);
     expect(split.owedShares, {'sam': 3334, 'alex': 3333});
   });
@@ -59,37 +62,50 @@ void main() {
     final pair = ExpenseSplit.equal('90', {'sam'}, includeMe: true);
     pair.validate();
     expect(pair.owedShares, {'sam': 4500});
-    expect(ExpenseSplit.equal('90', {}, includeMe: true).validate,
-        throwsFormatException);
-    expect(ExpenseSplit.custom('90', {ExpenseSplit.me: '90'}).validate,
-        throwsFormatException);
+    expect(
+      ExpenseSplit.equal('90', {}, includeMe: true).validate,
+      throwsFormatException,
+    );
+    expect(
+      ExpenseSplit.custom('90', {ExpenseSplit.me: '90'}).validate,
+      throwsFormatException,
+    );
   });
 
   test('custom split with my share must still add up', () {
-    final split =
-        ExpenseSplit.custom('100', {ExpenseSplit.me: '40', 'sam': '60'});
+    final split = ExpenseSplit.custom('100', {
+      ExpenseSplit.me: '40',
+      'sam': '60',
+    });
     split.validate();
     expect(split.owedShares, {'sam': 6000});
     expect(
-        ExpenseSplit.custom('100', {ExpenseSplit.me: '40', 'sam': '50'})
-            .validate,
-        throwsFormatException);
+      ExpenseSplit.custom('100', {ExpenseSplit.me: '40', 'sam': '50'}).validate,
+      throwsFormatException,
+    );
   });
-  test('large totals split exactly and oversized individual shares are refused',
-      () {
-    final split = ExpenseSplit.equal('19999999999.98', {'a', 'b'});
-    split.validate();
-    expect(split.owedShares, {'a': maxEntryPaise, 'b': maxEntryPaise});
-    expect(ExpenseSplit.equal('20000000000', {'a', 'b'}).validate,
-        throwsFormatException);
-    expect(parsePaise('999999999999999999999999999.99'), 0);
-    for (var size = 2; size <= 24; size++) {
-      final ids = {for (var i = 0; i < size; i++) 'p$i'};
-      for (var total = size; total <= 500; total++) {
-        final shares = ExpenseSplit.equal(formatPaise(total, symbol: ''), ids);
-        expect(shares.allocatedPaise, total);
-        expect(shares.owedShares.values.last, total ~/ size);
+  test(
+    'large totals split exactly and oversized individual shares are refused',
+    () {
+      final split = ExpenseSplit.equal('19999999999.98', {'a', 'b'});
+      split.validate();
+      expect(split.owedShares, {'a': maxEntryPaise, 'b': maxEntryPaise});
+      expect(
+        ExpenseSplit.equal('20000000000', {'a', 'b'}).validate,
+        throwsFormatException,
+      );
+      expect(parsePaise('999999999999999999999999999.99'), 0);
+      for (var size = 2; size <= 24; size++) {
+        final ids = {for (var i = 0; i < size; i++) 'p$i'};
+        for (var total = size; total <= 500; total++) {
+          final shares = ExpenseSplit.equal(
+            formatPaise(total, symbol: ''),
+            ids,
+          );
+          expect(shares.allocatedPaise, total);
+          expect(shares.owedShares.values.last, total ~/ size);
+        }
       }
-    }
-  });
+    },
+  );
 }

@@ -17,36 +17,60 @@ class _Store implements LedgerStore {
   @override
   Future<LedgerSnapshot> read() async => state;
   @override
-  Future<void> save(String expected, LedgerSnapshot next) async =>
-      state = next;
+  Future<void> save(String expected, LedgerSnapshot next) async => state = next;
 }
 
 final asha = Person(
-    id: 'a', userId: 'me', name: 'Asha', avatarColorIndex: 0,
-    createdAt: DateTime(2026));
+  id: 'a',
+  userId: 'me',
+  name: 'Asha',
+  avatarColorIndex: 0,
+  createdAt: DateTime(2026),
+);
 LedgerEntry lent(String id, int paise) => LedgerEntry(
-    id: id, personId: 'a', kind: EntryKind.lent, amountPaise: paise,
-    date: DateTime(2026, 1, 2), note: 'Note $id');
+  id: id,
+  personId: 'a',
+  kind: EntryKind.lent,
+  amountPaise: paise,
+  date: DateTime(2026, 1, 2),
+  note: 'Note $id',
+);
 
 Future<LedgerController> open() async {
-  final c = LedgerController(_Store(LedgerSnapshot(
-      Ledger(people: {'a': asha}, entries: {'1': lent('1', 500), '2': lent('2', 700)}),
-      'v')));
+  final c = LedgerController(
+    _Store(
+      LedgerSnapshot(
+        Ledger(
+          people: {'a': asha},
+          entries: {'1': lent('1', 500), '2': lent('2', 700)},
+        ),
+        'v',
+      ),
+    ),
+  );
   await c.refresh();
   return c;
 }
 
 Widget app(LedgerController c, Widget home) => LedgerScope(
-    controller: c,
-    child: MaterialApp(
-        theme: AppTheme.lightTheme,
-        home: Builder(
-            builder: (context) => Scaffold(
-                body: Center(
-                    child: TextButton(
-                        onPressed: () => Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => home)),
-                        child: const Text('open')))))));
+  controller: c,
+  child: MaterialApp(
+    theme: AppTheme.lightTheme,
+    home: Builder(
+      builder: (context) => Scaffold(
+        body: Center(
+          child: TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => home),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
 
 void main() {
   testWidgets('a deleted transaction comes back with Undo', (tester) async {
@@ -68,8 +92,9 @@ void main() {
     expect(c.book.balances['a'], 1200);
   });
 
-  testWidgets('a deleted person comes back with all transactions',
-      (tester) async {
+  testWidgets('a deleted person comes back with all transactions', (
+    tester,
+  ) async {
     final c = await open();
     await tester.pumpWidget(app(c, PersonDetailScreen(person: asha)));
     await tester.tap(find.text('open'));
@@ -101,23 +126,28 @@ void main() {
 
     // A transaction whose person has gone is not restored on its own.
     final second = c.book.entries['2']!;
-    await c.change((b) => b
-      ..entries.clear()
-      ..people.clear());
+    await c.change(
+      (b) => b
+        ..entries.clear()
+        ..people.clear(),
+    );
     expect(await c.undoDelete(entries: [second]), 0);
     expect(c.book.entries, isEmpty);
   });
 
-  testWidgets('a reminder is reviewed, edited and copied, never sent',
-      (tester) async {
+  testWidgets('a reminder is reviewed, edited and copied, never sent', (
+    tester,
+  ) async {
     String? copied;
-    tester.binding.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        copied = (call.arguments as Map)['text'] as String;
-      }
-      return null;
-    });
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
     final c = await open();
     await tester.pumpWidget(app(c, PersonDetailScreen(person: asha)));
     await tester.tap(find.text('open'));

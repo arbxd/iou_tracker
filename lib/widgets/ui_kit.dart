@@ -259,21 +259,24 @@ class ButtonPair extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    return LayoutBuilder(builder: (context, c) {
-      // Below this each half is too narrow for labels like "Record repayment".
-      if (c.maxWidth / textScale >= 440) {
-        return Row(children: [
-          Expanded(child: first),
-          const SizedBox(width: 8),
-          Expanded(child: second),
-        ]);
-      }
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        first,
-        const SizedBox(height: 8),
-        second,
-      ]);
-    });
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Below this each half is too narrow for labels like "Record repayment".
+        if (c.maxWidth / textScale >= 440) {
+          return Row(
+            children: [
+              Expanded(child: first),
+              const SizedBox(width: 8),
+              Expanded(child: second),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [first, const SizedBox(height: 8), second],
+        );
+      },
+    );
   }
 }
 
@@ -287,21 +290,24 @@ void showUndoSnackBar(
 ) {
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      content: Text(message),
-      // Long enough to notice a mistake, and screen readers announce it.
-      duration: const Duration(seconds: 8),
-      persist: false,
-      action: SnackBarAction(
-        label: 'Undo',
-        onPressed: () async {
-          try {
-            await undo();
-          } catch (e) {
-            messenger.showSnackBar(
-                SnackBar(content: Text('Could not undo: $e')));
-          }
-        },
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        // Long enough to notice a mistake, and screen readers announce it.
+        duration: const Duration(seconds: 8),
+        persist: false,
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () async {
+            try {
+              await undo();
+            } catch (e) {
+              messenger.showSnackBar(
+                SnackBar(content: Text('Could not undo: $e')),
+              );
+            }
+          },
+        ),
       ),
-    ));
+    );
 }

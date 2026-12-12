@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 
@@ -23,12 +24,17 @@ class BackupCrypto {
     }
   }
 
-  static Future<String> encrypt(String plain, String password,
-      {int iterations = defaultIterations}) async {
+  static Future<String> encrypt(
+    String plain,
+    String password, {
+    int iterations = defaultIterations,
+  }) async {
     final salt = SecretKeyData.random(length: 16).bytes;
     final key = await _key(password, salt, iterations);
-    final box = await AesGcm.with256bits()
-        .encrypt(utf8.encode(plain), secretKey: SecretKey(key));
+    final box = await AesGcm.with256bits().encrypt(
+      utf8.encode(plain),
+      secretKey: SecretKey(key),
+    );
     return jsonEncode({
       'format': format,
       'version': 1,
@@ -72,8 +78,9 @@ class BackupCrypto {
     final key = await _key(password, salt, iterations);
     try {
       final plain = await AesGcm.with256bits().decrypt(
-          SecretBox(cipherText, nonce: nonce, mac: Mac(mac)),
-          secretKey: SecretKey(key));
+        SecretBox(cipherText, nonce: nonce, mac: Mac(mac)),
+        secretKey: SecretKey(key),
+      );
       return utf8.decode(plain);
     } on SecretBoxAuthenticationError {
       throw const WrongPassword();
@@ -83,13 +90,17 @@ class BackupCrypto {
   // On Android this runs in a background isolate so the UI stays responsive;
   // browsers derive the key with Web Crypto.
   static Future<List<int>> _key(
-          String password, List<int> salt, int iterations) =>
-      compute(_derive, (password, salt, iterations));
+    String password,
+    List<int> salt,
+    int iterations,
+  ) => compute(_derive, (password, salt, iterations));
 
   static Future<List<int>> _derive((String, List<int>, int) args) async {
     final (password, salt, iterations) = args;
-    final key = await Pbkdf2.hmacSha256(iterations: iterations, bits: 256)
-        .deriveKeyFromPassword(password: password, nonce: salt);
+    final key = await Pbkdf2.hmacSha256(
+      iterations: iterations,
+      bits: 256,
+    ).deriveKeyFromPassword(password: password, nonce: salt);
     return key.extractBytes();
   }
 }

@@ -26,12 +26,13 @@ Ledger demoLedger(DateTime now) {
   final people = <String, Person>{};
   void person(String id, String name, int colour, [String? phone]) =>
       people[id] = Person(
-          id: id,
-          userId: Accounts.deviceOwner,
-          name: name,
-          phone: phone,
-          avatarColorIndex: colour,
-          createdAt: now.subtract(const Duration(days: 60)));
+        id: id,
+        userId: Accounts.deviceOwner,
+        name: name,
+        phone: phone,
+        avatarColorIndex: colour,
+        createdAt: now.subtract(const Duration(days: 60)),
+      );
   person('ananya', 'Ananya Rao', 0);
   person('arjun', 'Arjun Mehta', 1);
   person('karan', 'Karan Singh', 2);
@@ -41,25 +42,38 @@ Ledger demoLedger(DateTime now) {
 
   final entries = <String, LedgerEntry>{};
   var n = 0;
-  void entry(String who, EntryKind kind, int rupees, Duration ago, String note,
-      {String? split}) {
+  void entry(
+    String who,
+    EntryKind kind,
+    int rupees,
+    Duration ago,
+    String note, {
+    String? split,
+  }) {
     final id = 'e${n++}';
     entries[id] = LedgerEntry(
-        id: id,
-        personId: who,
-        kind: kind,
-        amountPaise: rupees * 100,
-        date: now.subtract(ago),
-        note: note,
-        splitGroupId: split);
+      id: id,
+      personId: who,
+      kind: kind,
+      amountPaise: rupees * 100,
+      date: now.subtract(ago),
+      note: note,
+      splitGroupId: split,
+    );
   }
 
   Duration days(int d, [int h = 0]) => Duration(days: d, hours: h);
   // Balances: Ananya +2650, Arjun +200, Karan -700, Priya +650,
   // Rahul +2550, Sneha +1950; net +7300.
   for (final who in ['rahul', 'ananya', 'sneha']) {
-    entry(who, EntryKind.lent, 450, Duration.zero, 'Pizza night',
-        split: 'pizza');
+    entry(
+      who,
+      EntryKind.lent,
+      450,
+      Duration.zero,
+      'Pizza night',
+      split: 'pizza',
+    );
   }
   entry('karan', EntryKind.repaid, 800, days(1, 2), 'UPI');
   entry('karan', EntryKind.borrowed, 1500, days(4, 3), 'Groceries');
@@ -67,13 +81,14 @@ Ledger demoLedger(DateTime now) {
   entry('arjun', EntryKind.lent, 200, days(9), 'Chai and snacks');
   // Due a week ago and still unpaid: shows under Overdue.
   entries['e${n - 1}'] = LedgerEntry(
-      id: 'e${n - 1}',
-      personId: 'arjun',
-      kind: EntryKind.lent,
-      amountPaise: 20000,
-      date: now.subtract(days(9)),
-      note: 'Chai and snacks',
-      dueDate: now.subtract(days(7)));
+    id: 'e${n - 1}',
+    personId: 'arjun',
+    kind: EntryKind.lent,
+    amountPaise: 20000,
+    date: now.subtract(days(9)),
+    note: 'Chai and snacks',
+    dueDate: now.subtract(days(7)),
+  );
   entry('priya', EntryKind.lent, 650, days(12), 'Cab share');
   entry('rahul', EntryKind.borrowed, 600, days(16), 'Lunch at the office');
   entry('sneha', EntryKind.lent, 1500, days(20), 'Hostel deposit');
@@ -96,38 +111,50 @@ void main() async {
   final store = LocalLedgerStore(Accounts.deviceOwner);
   final current = await store.read();
   await store.save(
-      current.version,
-      // Pizza night at 8:30 PM yesterday; the rest counts back from it.
-      LedgerSnapshot(
-          empty ? Ledger() : demoLedger(DateTime(today.year, today.month, today.day - 1, 20, 30)),
-          'demo-${DateTime.now().millisecondsSinceEpoch}'));
+    current.version,
+    // Pizza night at 8:30 PM yesterday; the rest counts back from it.
+    LedgerSnapshot(
+      empty
+          ? Ledger()
+          : demoLedger(
+              DateTime(today.year, today.month, today.day - 1, 20, 30),
+            ),
+      'demo-${DateTime.now().millisecondsSinceEpoch}',
+    ),
+  );
   await accounts.start();
   final screen = Uri.base.queryParameters['screen'];
   final book = demoLedger(DateTime.now());
   final rahul = book.people['rahul']!;
   Widget home() => switch (screen) {
-        'people' => const HomeShell(initialIndex: 1),
-        'settings' => const HomeShell(initialIndex: 2),
-        'person' => PersonDetailScreen(person: rahul),
-        'history' => const TransactionHistoryScreen(),
-        'add' => const AddDebtScreen(),
-        'repay' => AddDebtScreen(preselectedPerson: rahul, repayment: true),
-        'split' => const SplitExpenseScreen(),
-        'detail' => DebtDetailScreen(entryId: book.history('rahul').first.id),
-        _ => const HomeShell(),
-      };
-  runApp(ValueListenableBuilder(
+    'people' => const HomeShell(initialIndex: 1),
+    'settings' => const HomeShell(initialIndex: 2),
+    'person' => PersonDetailScreen(person: rahul),
+    'history' => const TransactionHistoryScreen(),
+    'add' => const AddDebtScreen(),
+    'repay' => AddDebtScreen(preselectedPerson: rahul, repayment: true),
+    'split' => const SplitExpenseScreen(),
+    'detail' => DebtDetailScreen(entryId: book.history('rahul').first.id),
+    _ => const HomeShell(),
+  };
+  runApp(
+    ValueListenableBuilder(
       valueListenable: ThemeController.mode,
       builder: (context, mode, _) => LedgerScope(
-          controller: accounts.ledger,
-          child: MaterialApp(
-              title: 'IOU Tracker',
-              debugShowCheckedModeBanner: false,
-              theme: AppTheme.lightTheme,
-              darkTheme: AppTheme.darkTheme,
-              themeMode: mode,
-              home: Builder(
-                  builder: (context) => LedgerScope.of(context).snapshot == null
-                      ? const SizedBox()
-                      : home())))));
+        controller: accounts.ledger,
+        child: MaterialApp(
+          title: 'IOU Tracker',
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: mode,
+          home: Builder(
+            builder: (context) => LedgerScope.of(context).snapshot == null
+                ? const SizedBox()
+                : home(),
+          ),
+        ),
+      ),
+    ),
+  );
 }

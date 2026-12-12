@@ -1,11 +1,19 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 import 'package:uuid/uuid.dart';
+
 import '../models/ledger.dart';
 
 class DriveRevision {
-  DriveRevision(this.fileId, this.version, this.parents, this.createdAt,
-      this.people, this.entries);
+  DriveRevision(
+    this.fileId,
+    this.version,
+    this.parents,
+    this.createdAt,
+    this.people,
+    this.entries,
+  );
   final String fileId, version;
   final Set<String> parents;
   final DateTime createdAt;
@@ -20,7 +28,9 @@ class DriveRevision {
   /// middle snapshot would promote its retained parent to a false head. Only
   /// offer the oldest contiguous prefix of a single validated linear history.
   static List<DriveRevision> cleanupCandidates(
-      List<DriveRevision> all, DateTime now) {
+    List<DriveRevision> all,
+    DateTime now,
+  ) {
     if (all.length <= 20) return [];
     final byVersion = {for (final r in all) r.version: r};
     final tips = heads(all);
@@ -71,9 +81,13 @@ class DriveConflict implements Exception {
 /// Immutable backup files: even simultaneous first uploads on two devices
 /// cannot overwrite each other. Parent versions expose competing branches.
 class DriveBackup {
-  DriveBackup(this.owner, this.email, this.headers,
-      {this.clearToken, http.Client? client})
-      : _client = client ?? http.Client();
+  DriveBackup(
+    this.owner,
+    this.email,
+    this.headers, {
+    this.clearToken,
+    http.Client? client,
+  }) : _client = client ?? http.Client();
   static const scope = 'https://www.googleapis.com/auth/drive.appdata';
   final String owner, email;
   final Future<Map<String, String>> Function(bool interactive) headers;
@@ -96,12 +110,14 @@ class DriveBackup {
     }
     if (response.statusCode == 403) {
       throw StateError(
-          'Drive denied access. Check available storage and permissions, then reconnect if needed.');
+        'Drive denied access. Check available storage and permissions, then reconnect if needed.',
+      );
     }
     if (response.statusCode == 204) return {};
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw StateError(
-          'Google Drive returned ${response.statusCode}. Check your connection and Drive access, then try again.');
+        'Google Drive returned ${response.statusCode}. Check your connection and Drive access, then try again.',
+      );
     }
     return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   }
@@ -111,10 +127,12 @@ class DriveBackup {
     final bearer = auth['Authorization'];
     if (bearer == null) throw StateError('Missing Drive authorization.');
     if (bearer != _verifiedBearer) {
-      final uri = Uri.https('www.googleapis.com', '/drive/v3/about',
-          {'fields': 'user(emailAddress)'});
+      final uri = Uri.https('www.googleapis.com', '/drive/v3/about', {
+        'fields': 'user(emailAddress)',
+      });
       final about = await _response(
-          await _client.get(uri, headers: auth).timeout(_timeout));
+        await _client.get(uri, headers: auth).timeout(_timeout),
+      );
       if ((about['user']['emailAddress'] as String).toLowerCase() !=
           email.toLowerCase()) {
         await clearToken?.call(bearer.substring('Bearer '.length));
@@ -132,27 +150,30 @@ class DriveBackup {
     do {
       final uri = Uri.https('www.googleapis.com', '/drive/v3/files', {
         'spaces': 'appDataFolder',
-        'q':
-            "trashed = false and appProperties has { key='format' and value='iou-ledger-1' }",
+        'q': "trashed = false and appProperties has { key='format' and value='iou-ledger-1' }",
         'fields': 'nextPageToken,files(id,createdTime,appProperties)',
         'orderBy': 'createdTime desc',
         'pageSize': '100',
         if (page != null) 'pageToken': page,
       });
       final data = await _response(
-          await _client.get(uri, headers: auth).timeout(_timeout));
+        await _client.get(uri, headers: auth).timeout(_timeout),
+      );
       for (final file in data['files'] as List) {
         final props = Map<String, String>.from(file['appProperties'] as Map);
-        results.add(DriveRevision(
+        results.add(
+          DriveRevision(
             file['id'],
             props['version']!,
             {
               for (final e in props.entries)
-                if (e.key.startsWith('parent_')) e.value
+                if (e.key.startsWith('parent_')) e.value,
             },
             DateTime.parse(file['createdTime']).toLocal(),
             int.parse(props['people']!),
-            int.parse(props['entries']!)));
+            int.parse(props['entries']!),
+          ),
+        );
       }
       page = data['nextPageToken'] as String?;
     } while (page != null);
@@ -175,18 +196,24 @@ class DriveBackup {
       if (tips.length != 1 || tips.single.fileId != heads.single.fileId) {
         throw StateError('Drive history changed. Review cleanup again.');
       }
-      final candidates =
-          DriveRevision.cleanupCandidates(current, DateTime.now());
+      final candidates = DriveRevision.cleanupCandidates(
+        current,
+        DateTime.now(),
+      );
       if (candidates.isEmpty ||
           candidates.first.fileId != r.fileId ||
           candidates.first.version != r.version) {
         throw StateError('Drive history changed. Review cleanup again.');
       }
-      final uri =
-          Uri.https('www.googleapis.com', '/drive/v3/files/${r.fileId}');
-      await _response(await _client
-          .delete(uri, headers: await _authorized())
-          .timeout(_timeout));
+      final uri = Uri.https(
+        'www.googleapis.com',
+        '/drive/v3/files/${r.fileId}',
+      );
+      await _response(
+        await _client
+            .delete(uri, headers: await _authorized())
+            .timeout(_timeout),
+      );
     }
   }
 
@@ -200,33 +227,46 @@ class DriveBackup {
         'version': version,
         'people': '${book.people.length}',
         'entries': '${book.entries.length}',
-        for (final (index, parent) in parents.indexed) 'parent_$index': parent
-      }
+        for (final (index, parent) in parents.indexed) 'parent_$index': parent,
+      },
     };
-    final contents =
-        jsonEncode({'owner': owner, 'version': version, 'book': book.toJson()});
+    final contents = jsonEncode({
+      'owner': owner,
+      'version': version,
+      'book': book.toJson(),
+    });
     final body =
         '--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${jsonEncode(metadata)}\r\n'
         '--$boundary\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n$contents\r\n--$boundary--';
-    final uri = Uri.https('www.googleapis.com', '/upload/drive/v3/files',
-        {'uploadType': 'multipart', 'fields': 'id'});
-    await _response(await _client
-        .post(uri,
+    final uri = Uri.https('www.googleapis.com', '/upload/drive/v3/files', {
+      'uploadType': 'multipart',
+      'fields': 'id',
+    });
+    await _response(
+      await _client
+          .post(
+            uri,
             headers: {
               ...await _authorized(),
-              'Content-Type': 'multipart/related; boundary=$boundary'
+              'Content-Type': 'multipart/related; boundary=$boundary',
             },
-            body: utf8.encode(body))
-        .timeout(_timeout));
+            body: utf8.encode(body),
+          )
+          .timeout(_timeout),
+    );
   }
 
   /// Backups belong to the Google account [owner]; their contents are
   /// restored into the device ledger owned by [ledgerOwner].
   Future<Ledger> download(DriveRevision revision, String ledgerOwner) async {
-    final uri = Uri.https('www.googleapis.com',
-        '/drive/v3/files/${revision.fileId}', {'alt': 'media'});
+    final uri = Uri.https(
+      'www.googleapis.com',
+      '/drive/v3/files/${revision.fileId}',
+      {'alt': 'media'},
+    );
     final data = await _response(
-        await _client.get(uri, headers: await _authorized()).timeout(_timeout));
+      await _client.get(uri, headers: await _authorized()).timeout(_timeout),
+    );
     if (data['owner'] != owner || data['version'] != revision.version) {
       throw const FormatException('Backup account or version does not match.');
     }

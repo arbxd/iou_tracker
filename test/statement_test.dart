@@ -4,25 +4,43 @@ import 'package:iou_tracker/models/person.dart';
 import 'package:iou_tracker/services/statement.dart';
 
 Person person(String id, String name) => Person(
-    id: id, userId: 'me', name: name, avatarColorIndex: 0,
-    createdAt: DateTime(2026));
+  id: id,
+  userId: 'me',
+  name: name,
+  avatarColorIndex: 0,
+  createdAt: DateTime(2026),
+);
 
 void main() {
-  final book = Ledger(people: {
-    'a': person('a', 'Asha Rao'),
-    'b': person('b', '=HYPERLINK("x")'),
-  }, entries: {
-    '1': LedgerEntry(
-        id: '1', personId: 'a', kind: EntryKind.lent, amountPaise: 125050,
-        date: DateTime(2026, 1, 2, 9, 5), note: 'Dinner, "cab"',
-        dueDate: DateTime(2026, 2, 1)),
-    '2': LedgerEntry(
-        id: '2', personId: 'a', kind: EntryKind.received, amountPaise: 50000,
-        date: DateTime(2026, 1, 5)),
-    '3': LedgerEntry(
-        id: '3', personId: 'b', kind: EntryKind.borrowed, amountPaise: 7,
-        date: DateTime(2026, 1, 3), note: '-sneaky'),
-  });
+  final book = Ledger(
+    people: {'a': person('a', 'Asha Rao'), 'b': person('b', '=HYPERLINK("x")')},
+    entries: {
+      '1': LedgerEntry(
+        id: '1',
+        personId: 'a',
+        kind: EntryKind.lent,
+        amountPaise: 125050,
+        date: DateTime(2026, 1, 2, 9, 5),
+        note: 'Dinner, "cab"',
+        dueDate: DateTime(2026, 2, 1),
+      ),
+      '2': LedgerEntry(
+        id: '2',
+        personId: 'a',
+        kind: EntryKind.received,
+        amountPaise: 50000,
+        date: DateTime(2026, 1, 5),
+      ),
+      '3': LedgerEntry(
+        id: '3',
+        personId: 'b',
+        kind: EntryKind.borrowed,
+        amountPaise: 7,
+        date: DateTime(2026, 1, 3),
+        note: '-sneaky',
+      ),
+    },
+  );
 
   test('CSV statement: oldest first, running balance, escaped cells', () {
     final csv = Statement.csv(book);
@@ -43,20 +61,32 @@ void main() {
   });
 
   test('file names are safe', () {
-    expect(Statement.fileName(DateTime(2026, 3, 4)),
-        'IOU-Statement-2026-03-04.csv');
-    expect(Statement.fileName(DateTime(2026, 3, 4), person: book.people['b']),
-        'IOU-Statement--HYPERLINK-x--2026-03-04.csv');
+    expect(
+      Statement.fileName(DateTime(2026, 3, 4)),
+      'IOU-Statement-2026-03-04.csv',
+    );
+    expect(
+      Statement.fileName(DateTime(2026, 3, 4), person: book.people['b']),
+      'IOU-Statement--HYPERLINK-x--2026-03-04.csv',
+    );
   });
 
   test('reminder only when they owe you, with the oldest overdue item', () {
     final text = Statement.reminder(book, 'a', DateTime(2026, 3, 1))!;
-    expect(text,
-        'Hi Asha, a quick reminder that ₹750.50 is still pending from you '
-        '(as of 1 Mar 2026). "Dinner, "cab"" was due on 1 Feb. Thanks!');
-    expect(Statement.reminder(book, 'a', DateTime(2026, 1, 20)),
-        isNot(contains('was due')), reason: 'not overdue yet');
-    expect(Statement.reminder(book, 'b', DateTime(2026, 3, 1)), isNull,
-        reason: 'you owe them');
+    expect(
+      text,
+      'Hi Asha, a quick reminder that ₹750.50 is still pending from you '
+      '(as of 1 Mar 2026). "Dinner, "cab"" was due on 1 Feb. Thanks!',
+    );
+    expect(
+      Statement.reminder(book, 'a', DateTime(2026, 1, 20)),
+      isNot(contains('was due')),
+      reason: 'not overdue yet',
+    );
+    expect(
+      Statement.reminder(book, 'b', DateTime(2026, 3, 1)),
+      isNull,
+      reason: 'you owe them',
+    );
   });
 }

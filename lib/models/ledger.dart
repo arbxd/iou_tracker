@@ -18,15 +18,16 @@ enum EntryKind {
 }
 
 class LedgerEntry {
-  const LedgerEntry(
-      {required this.id,
-      required this.personId,
-      required this.kind,
-      required this.amountPaise,
-      required this.date,
-      this.note,
-      this.dueDate,
-      this.splitGroupId});
+  const LedgerEntry({
+    required this.id,
+    required this.personId,
+    required this.kind,
+    required this.amountPaise,
+    required this.date,
+    this.note,
+    this.dueDate,
+    this.splitGroupId,
+  });
 
   final String id;
   final String personId;
@@ -39,28 +40,28 @@ class LedgerEntry {
   int get signedPaise => kind.sign * amountPaise;
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'person_id': personId,
-        'kind': kind.name,
-        'paise': amountPaise,
-        'date': date.toUtc().toIso8601String(),
-        'note': note,
-        'due_date': dueDate?.toIso8601String(),
-        'split_group_id': splitGroupId,
-      };
+    'id': id,
+    'person_id': personId,
+    'kind': kind.name,
+    'paise': amountPaise,
+    'date': date.toUtc().toIso8601String(),
+    'note': note,
+    'due_date': dueDate?.toIso8601String(),
+    'split_group_id': splitGroupId,
+  };
 
   factory LedgerEntry.fromJson(Map<String, dynamic> json) => LedgerEntry(
-        id: json['id'] as String,
-        personId: json['person_id'] as String,
-        kind: EntryKind.values.byName(json['kind'] as String),
-        amountPaise: json['paise'] as int,
-        date: DateTime.parse(json['date'] as String).toLocal(),
-        note: json['note'] as String?,
-        dueDate: json['due_date'] == null
-            ? null
-            : DateTime.parse(json['due_date'] as String),
-        splitGroupId: json['split_group_id'] as String?,
-      );
+    id: json['id'] as String,
+    personId: json['person_id'] as String,
+    kind: EntryKind.values.byName(json['kind'] as String),
+    amountPaise: json['paise'] as int,
+    date: DateTime.parse(json['date'] as String).toLocal(),
+    note: json['note'] as String?,
+    dueDate: json['due_date'] == null
+        ? null
+        : DateTime.parse(json['due_date'] as String),
+    splitGroupId: json['split_group_id'] as String?,
+  );
 }
 
 /// A map that counts its changes, so [Ledger] knows when its cached
@@ -131,8 +132,9 @@ class Ledger {
 
   /// Transactions newest first, for everyone or one person. Read-only.
   List<LedgerEntry> history([String? personId]) {
-    final all = _history ??=
-        UnmodifiableListView(entries.values.toList()..sort(_newestFirst));
+    final all = _history ??= UnmodifiableListView(
+      entries.values.toList()..sort(_newestFirst),
+    );
     if (personId == null) return all;
     final index = _byPerson ??= () {
       final groups = <String, List<LedgerEntry>>{};
@@ -140,7 +142,7 @@ class Ledger {
         (groups[e.personId] ??= []).add(e);
       }
       return {
-        for (final g in groups.entries) g.key: UnmodifiableListView(g.value)
+        for (final g in groups.entries) g.key: UnmodifiableListView(g.value),
       };
     }();
     return index[personId] ?? const [];
@@ -148,12 +150,12 @@ class Ledger {
 
   /// Each person's balance; positive means they owe you. Read-only.
   Map<String, int> get balances => _balances ??= () {
-        final totals = {for (final id in people.keys) id: 0};
-        for (final entry in entries.values) {
-          totals[entry.personId] = totals[entry.personId]! + entry.signedPaise;
-        }
-        return UnmodifiableMapView(totals);
-      }();
+    final totals = {for (final id in people.keys) id: 0};
+    for (final entry in entries.values) {
+      totals[entry.personId] = totals[entry.personId]! + entry.signedPaise;
+    }
+    return UnmodifiableMapView(totals);
+  }();
 
   static String describeBalance(String name, int paise) {
     if (paise == 0) return 'Settled';
@@ -178,18 +180,21 @@ class Ledger {
   }
 
   Map<String, dynamic> toJson() => {
-        'schema': 1,
-        'people': people.values.map((p) => p.toJson()).toList(),
-        'entries': entries.values.map((e) => e.toJson()).toList(),
-        // Required by v1.0.2 readers of Drive backups; no longer used.
-        'imported': const [],
-        'copied_accounts': const [],
-      };
+    'schema': 1,
+    'people': people.values.map((p) => p.toJson()).toList(),
+    'entries': entries.values.map((e) => e.toJson()).toList(),
+    // Required by v1.0.2 readers of Drive backups; no longer used.
+    'imported': const [],
+    'copied_accounts': const [],
+  };
 
   /// [adopt] assigns every person to [owner], e.g. for a backup written by
   /// an older version that keyed people by Google account.
-  factory Ledger.fromJson(Map<String, dynamic> json, String owner,
-      {bool adopt = false}) {
+  factory Ledger.fromJson(
+    Map<String, dynamic> json,
+    String owner, {
+    bool adopt = false,
+  }) {
     if (json['schema'] != 1) {
       throw const FormatException('Unsupported ledger version.');
     }
@@ -197,7 +202,7 @@ class Ledger {
     for (final row in json['people'] as List) {
       final p = Person.fromJson({
         ...Map<String, dynamic>.from(row as Map),
-        if (adopt) 'user_id': owner
+        if (adopt) 'user_id': owner,
       });
       if (book.people.containsKey(p.id)) {
         throw const FormatException('Duplicate person.');
