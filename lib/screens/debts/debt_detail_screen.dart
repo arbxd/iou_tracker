@@ -47,10 +47,16 @@ Future<bool> applyEntryAction(
                     child: const Text('Delete'))
               ]));
   if (confirmed != true || !context.mounted) return false;
+  final messenger = ScaffoldMessenger.of(context);
   try {
     await ledger.change((book) {
       book.entries.remove(entry.id);
     }, expected: version);
+    showUndoSnackBar(
+        messenger,
+        'Deleted ${entry.kind.label.toLowerCase()} · '
+        '${formatMoney(entry.amountPaise)} for $name',
+        () => ledger.undoDelete(entries: [entry]));
     return true;
   } catch (e) {
     if (context.mounted) {

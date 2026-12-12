@@ -276,3 +276,32 @@ class ButtonPair extends StatelessWidget {
     });
   }
 }
+
+/// Confirms a delete with an Undo action that runs [undo]. Takes the
+/// messenger rather than a context because the screen that deleted is often
+/// closed by the time the snack bar shows.
+void showUndoSnackBar(
+  ScaffoldMessengerState messenger,
+  String message,
+  Future<void> Function() undo,
+) {
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(message),
+      // Long enough to notice a mistake, and screen readers announce it.
+      duration: const Duration(seconds: 8),
+      persist: false,
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () async {
+          try {
+            await undo();
+          } catch (e) {
+            messenger.showSnackBar(
+                SnackBar(content: Text('Could not undo: $e')));
+          }
+        },
+      ),
+    ));
+}

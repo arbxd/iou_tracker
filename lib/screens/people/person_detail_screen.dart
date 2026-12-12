@@ -10,6 +10,7 @@ import '../../widgets/debt_tile.dart';
 import '../../widgets/person_avatar.dart';
 import '../../widgets/ui_kit.dart';
 import '../debts/add_debt_screen.dart';
+import 'statement_actions.dart';
 
 class PersonDetailScreen extends StatelessWidget {
   const PersonDetailScreen({super.key, required this.person});
@@ -26,7 +27,7 @@ class PersonDetailScreen extends StatelessWidget {
           'This deletes ${person.name} and $count '
           'transaction${count == 1 ? '' : 's'}.'
           '${balance == 0 ? '' : ' The open balance (${Ledger.describeBalance(person.name, balance)}) will be lost.'}'
-          ' This cannot be undone.',
+          ' You can undo this straight after.',
         ),
         actions: [
           TextButton(
@@ -44,12 +45,16 @@ class PersonDetailScreen extends StatelessWidget {
       ),
     );
     if (ok != true || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final removed = ledger.book.history(person.id).toList();
     try {
       await ledger.change((book) {
         book.entries.removeWhere((_, entry) => entry.personId == person.id);
         book.people.remove(person.id);
       }, expected: version);
       if (context.mounted) Navigator.pop(context);
+      showUndoSnackBar(messenger, 'Deleted ${person.name}',
+          () => ledger.undoDelete(person: person, entries: removed));
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
@@ -90,12 +95,22 @@ class PersonDetailScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(current.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          if (balance > 0)
+            IconButton(
+              tooltip: 'Send a reminder',
+              icon: const Icon(Icons.notifications_active_outlined),
+              onPressed: () => showReminder(context, ledger.book, current),
+            ),
           PopupMenuButton<String>(
             tooltip: 'More',
             itemBuilder: (_) => const [
+              PopupMenuItem(
+                  value: 'statement', child: Text('Export statement (CSV)')),
               PopupMenuItem(value: 'delete', child: Text('Delete person')),
             ],
-            onSelected: (_) => _delete(context, history.length, balance),
+            onSelected: (value) => value == 'statement'
+                ? exportStatement(context, ledger.book, person: current)
+                : _delete(context, history.length, balance),
           ),
         ],
       ),

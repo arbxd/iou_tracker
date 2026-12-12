@@ -195,6 +195,23 @@ class LedgerController extends ChangeNotifier {
         }
       });
 
+  /// Puts back what a delete removed, for Undo. Anything whose ID has been
+  /// reused since, or whose person is gone, stays as it is now. Returns how
+  /// many transactions came back.
+  Future<int> undoDelete({Person? person, required List<LedgerEntry> entries}) =>
+      change((book) {
+        if (person != null) book.people.putIfAbsent(person.id, () => person);
+        var restored = 0;
+        for (final e in entries) {
+          if (book.people.containsKey(e.personId) &&
+              !book.entries.containsKey(e.id)) {
+            book.entries[e.id] = e;
+            restored++;
+          }
+        }
+        return restored;
+      });
+
   /// Only an explicit user choice can supersede branches not in our baseline.
   Future<void> backUp({
     Set<String>? reviewedHeads,

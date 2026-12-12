@@ -9,6 +9,7 @@ import '../../services/ledger_controller.dart';
 import '../../services/theme_controller.dart';
 import '../../widgets/debt_tile.dart';
 import '../../widgets/ui_kit.dart';
+import '../people/statement_actions.dart';
 import 'backup_actions.dart';
 import 'drive_settings_screen.dart';
 
@@ -221,6 +222,13 @@ class SettingsScreen extends StatelessWidget {
                 title: 'Import backup file',
                 subtitle: 'Preview changes before anything is saved',
                 onTap: () => BackupActions.import(context),
+              ),
+              _tile(
+                context,
+                icon: Icons.table_view_outlined,
+                title: 'Export statement (CSV)',
+                subtitle: 'Every transaction, for a spreadsheet. Not a backup',
+                onTap: () => exportStatement(context, ledger.book),
               ),
             ],
           ),
