@@ -12,7 +12,7 @@
 <main>
 <p><a href="./">← IOU Tracker</a></p>
 <h1>Privacy Policy</h1>
-<p class="muted">Effective 11 December 2026</p>
+<p class="muted">Effective 13 December 2026</p>
 
 <p>IOU Tracker is an app for recording money you lend, borrow and split with
 other people. This policy explains what data the app handles and where it goes.
@@ -25,6 +25,11 @@ amounts, dates and notes) are saved only on your device: in the app's storage on
 Android, or in your browser's storage on the web. The developer has no access to
 them. Uninstalling the app, or clearing the site's data in your browser, deletes
 them.</p>
+<p>On Android, if your phone's own backup is turned on (<em>Settings → Google →
+Backup</em> on most phones), Android includes the app's data in that backup to
+your Google account, as it does for most apps, so it can come back when you set
+up a new phone. Google encrypts these device backups, and the developer cannot
+access them. You can turn this off in your phone's settings.</p>
 
 <h2>Optional Google sign-in and Drive backup</h2>
 <p>You can use IOU Tracker without an account. If you choose to connect a Google
@@ -41,7 +46,7 @@ account, the app requests:</p>
 </ul>
 <p>This data travels directly between your device and Google. It is not sent to
 the developer or to any other party. You can disconnect Google at any time in
-<em>Settings → Backup &amp; sync</em>; your data stays on the device. To delete the
+<em>Settings → Backup &amp; restore</em>; your data stays on the device. To delete the
 backups, open Google Drive on the web, go to <em>Settings → Manage apps</em>,
 find IOU Tracker and choose <em>Delete hidden app data</em>. You can also remove
 the app's access at
@@ -61,10 +66,18 @@ read without it. The password is not stored anywhere and cannot be recovered.
 Without a password, anyone who has the file can read it. When you import, the
 app reads only the file you pick.</p>
 
-<h2>Fonts</h2>
-<p>The app downloads its typeface (Inter) from Google Fonts the first time it is
-needed. Like any web request, this tells Google your IP address. No ledger data
-is included.</p>
+<h2>Statements and reminders</h2>
+<p>A CSV statement is a readable copy of your transactions that the app saves
+wherever you choose. It is not encrypted. A payment reminder is a message you
+can edit and copy; the app does not send it. You send it yourself from the app
+you paste it into.</p>
+
+<h2>Web version</h2>
+<p>The Android app includes everything it needs and goes online only for Google
+Drive backup, if you turn it on. The web version, like other Flutter web apps,
+loads its graphics engine and, for characters its own font lacks, extra fonts
+from Google's servers (gstatic.com). Like any web request, this tells Google your
+IP address. No ledger data is included.</p>
 
 <h2>What the app does not do</h2>
 <ul>
