@@ -4,7 +4,6 @@ import 'package:intl/intl.dart';
 import '../../models/ledger.dart';
 import '../../models/person.dart';
 import '../../services/ledger_controller.dart';
-import '../../utils/money_format.dart';
 import '../../widgets/debt_tile.dart';
 import '../../widgets/ui_kit.dart';
 
@@ -39,25 +38,40 @@ List<LedgerEntry> filterHistory(
   DateTimeRange? range,
 }) {
   final q = query.trim().toLowerCase();
+  // Everything that depends only on the query is worked out once, not per
+  // transaction: this runs over the whole history on every keystroke.
   final digits = q.replaceAll(RegExp(r'[₹,\s]'), '');
+  final byAmount =
+      digits.isNotEmpty && RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(digits);
+  final named = {
+    for (final p in people.values)
+      if (p.name.toLowerCase().contains(q)) p.id,
+  };
+  final kinds = {
+    for (final k in EntryKind.values)
+      if (k.label.toLowerCase().contains(q)) k,
+  };
+  final end = range?.end.add(const Duration(days: 1));
   return [
     for (final e in history)
       if (type.matches(e) &&
           (personId == null || e.personId == personId) &&
           (range == null ||
-              (!e.date.isBefore(range.start) &&
-                  e.date.isBefore(range.end.add(const Duration(days: 1))))) &&
+              (!e.date.isBefore(range.start) && e.date.isBefore(end!))) &&
           (q.isEmpty ||
-              (people[e.personId]?.name.toLowerCase().contains(q) ?? false) ||
+              named.contains(e.personId) ||
+              kinds.contains(e.kind) ||
               (e.note?.toLowerCase().contains(q) ?? false) ||
-              e.kind.label.toLowerCase().contains(q) ||
-              (digits.isNotEmpty &&
-                  RegExp(r'^\d+(\.\d{1,2})?$').hasMatch(digits) &&
-                  formatMoney(e.amountPaise)
-                      .replaceAll(RegExp(r'[₹,]'), '')
-                      .startsWith(digits))))
+              (byAmount && plainAmount(e.amountPaise).startsWith(digits))))
         e,
   ];
+}
+
+/// [paise] the way people type it: no symbol or grouping, and no .00 for
+/// whole rupees (₹1,250.50 → 1250.50, ₹300 → 300).
+String plainAmount(int paise) {
+  final rupees = paise ~/ 100, rest = paise % 100;
+  return rest == 0 ? '$rupees' : '$rupees.${rest.toString().padLeft(2, '0')}';
 }
 
 class TransactionHistoryScreen extends StatefulWidget {

@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'expense_split.dart';
 import '../utils/money_format.dart';
 import 'person.dart';
@@ -61,34 +63,97 @@ class LedgerEntry {
       );
 }
 
-class Ledger {
-  Ledger({Map<String, Person>? people, Map<String, LedgerEntry>? entries})
-      : people = {...?people},
-        entries = {...?entries};
+/// A map that counts its changes, so [Ledger] knows when its cached
+/// balances and history are out of date.
+class _TrackedMap<V> extends MapBase<String, V> {
+  _TrackedMap(this._onChange, Map<String, V>? initial) : _map = {...?initial};
+  final Map<String, V> _map;
+  final void Function() _onChange;
 
-  final Map<String, Person> people;
-  final Map<String, LedgerEntry> entries;
+  @override
+  V? operator [](Object? key) => _map[key];
+  @override
+  void operator []=(String key, V value) {
+    _map[key] = value;
+    _onChange();
+  }
+
+  @override
+  V? remove(Object? key) {
+    if (!_map.containsKey(key)) return null;
+    _onChange();
+    return _map.remove(key);
+  }
+
+  @override
+  void clear() {
+    _map.clear();
+    _onChange();
+  }
+
+  @override
+  Iterable<String> get keys => _map.keys;
+  @override
+  Iterable<V> get values => _map.values;
+  @override
+  int get length => _map.length;
+  @override
+  bool containsKey(Object? key) => _map.containsKey(key);
+}
+
+class Ledger {
+  Ledger({Map<String, Person>? people, Map<String, LedgerEntry>? entries}) {
+    this.people = _TrackedMap(_changed, people);
+    this.entries = _TrackedMap(_changed, entries);
+  }
+
+  late final Map<String, Person> people;
+  late final Map<String, LedgerEntry> entries;
+
+  // Derived data, built on first use and dropped on any change, so screens
+  // can ask for it on every rebuild.
+  List<LedgerEntry>? _history;
+  Map<String, List<LedgerEntry>>? _byPerson;
+  Map<String, int>? _balances;
+
+  void _changed() {
+    _history = null;
+    _byPerson = null;
+    _balances = null;
+  }
 
   Ledger copy() => Ledger(people: people, entries: entries);
 
-  List<LedgerEntry> history([String? personId]) {
-    final result = entries.values
-        .where((e) => personId == null || e.personId == personId)
-        .toList();
-    result.sort((a, b) {
-      final order = b.date.compareTo(a.date);
-      return order == 0 ? b.id.compareTo(a.id) : order;
-    });
-    return result;
+  static int _newestFirst(LedgerEntry a, LedgerEntry b) {
+    final order = b.date.compareTo(a.date);
+    return order == 0 ? b.id.compareTo(a.id) : order;
   }
 
-  Map<String, int> get balances {
-    final totals = {for (final id in people.keys) id: 0};
-    for (final entry in entries.values) {
-      totals[entry.personId] = totals[entry.personId]! + entry.signedPaise;
-    }
-    return totals;
+  /// Transactions newest first, for everyone or one person. Read-only.
+  List<LedgerEntry> history([String? personId]) {
+    final all = _history ??=
+        UnmodifiableListView(entries.values.toList()..sort(_newestFirst));
+    if (personId == null) return all;
+    final index = _byPerson ??= () {
+      final groups = <String, List<LedgerEntry>>{};
+      for (final e in all) {
+        (groups[e.personId] ??= []).add(e);
+      }
+      return {
+        for (final g in groups.entries) g.key: UnmodifiableListView(g.value)
+      };
+    }();
+    return index[personId] ?? const [];
   }
+
+  /// Each person's balance; positive means they owe you. Read-only.
+  Map<String, int> get balances => _balances ??= () {
+        final totals = {for (final id in people.keys) id: 0};
+        for (final entry in entries.values) {
+          totals[entry.personId] = totals[entry.personId]! + entry.signedPaise;
+        }
+        return UnmodifiableMapView(totals);
+      }();
 
   static String describeBalance(String name, int paise) {
     if (paise == 0) return 'Settled';
