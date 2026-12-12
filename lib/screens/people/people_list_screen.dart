@@ -123,10 +123,11 @@ class _PeopleListScreenState extends State<PeopleListScreen> {
     final filtered = ledger.book.people.values
         .where((p) => p.name.toLowerCase().contains(_searchQuery.toLowerCase()))
         .toList()
+      // Biggest amounts first (either direction); settled people sink to the
+      // bottom. Equal amounts fall back to name order.
       ..sort((a, b) {
-        if ((balances[a.id] == 0) != (balances[b.id] == 0)) {
-          return balances[a.id] == 0 ? 1 : -1;
-        }
+        final byAmount = balances[b.id]!.abs().compareTo(balances[a.id]!.abs());
+        if (byAmount != 0) return byAmount;
         return a.name.toLowerCase().compareTo(b.name.toLowerCase());
       });
 
