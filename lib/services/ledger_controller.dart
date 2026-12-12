@@ -137,7 +137,7 @@ class LedgerController extends ChangeNotifier {
         split.validate();
         final group = uuid.v4();
         final now = DateTime.now();
-        for (final share in split.sharesInPaise.entries) {
+        for (final share in split.owedShares.entries) {
           final id = uuid.v4();
           book.entries[id] = LedgerEntry(
               id: id,

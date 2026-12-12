@@ -19,6 +19,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
   final Set<String> _selectedIds = {};
   bool _isLoading = false;
   bool _equalSplit = true;
+  bool _includeMe = false;
   final Map<String, TextEditingController> _customAmounts = {};
 
   @override
@@ -33,9 +34,12 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
 
   ExpenseSplit get _split {
     if (_equalSplit) {
-      return ExpenseSplit.equal(_amountController.text, _selectedIds);
+      return ExpenseSplit.equal(_amountController.text, _selectedIds,
+          includeMe: _includeMe);
     }
     return ExpenseSplit.custom(_amountController.text, {
+      if (_includeMe)
+        ExpenseSplit.me: _customAmounts[ExpenseSplit.me]?.text ?? '',
       for (final personId in _selectedIds)
         personId: _customAmounts[personId]?.text ?? '',
     });
@@ -156,7 +160,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
 
           // People selector
           Text(
-            'Select people to split with',
+            'Who is sharing this?',
             style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 12),
@@ -185,112 +189,44 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                 ],
               ),
             )
-          else
-            ...people.map((person) {
-              final selected = _selectedIds.contains(person.id);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: InkWell(
-                  onTap: () {
-                    setState(() {
-                      if (selected) {
-                        _selectedIds.remove(person.id);
-                        _customAmounts.remove(person.id)?.dispose();
-                      } else {
-                        _selectedIds.add(person.id);
-                        if (!_equalSplit) {
-                          _customAmounts[person.id] = TextEditingController();
-                        }
-                      }
-                    });
-                  },
-                  borderRadius: BorderRadius.circular(14),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? AppTheme.primary.withValues(alpha: 0.06)
-                          : Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: selected
-                            ? AppTheme.primary.withValues(alpha: 0.4)
-                            : Colors.grey.withValues(alpha: 0.15),
-                        width: selected ? 1.5 : 1,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        PersonAvatar(
-                          initials: person.initials,
-                          colorIndex: person.avatarColorIndex,
-                          size: 40,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            person.name,
-                            style: GoogleFonts.inter(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        if (selected && _equalSplit && split.totalPaise > 0)
-                          Text(
-                            formatPaise(split.sharesInPaise[person.id]!),
-                            style: GoogleFonts.inter(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.primary,
-                            ),
-                          ),
-                        if (selected && !_equalSplit) ...[
-                          SizedBox(
-                            width: 100,
-                            child: TextField(
-                              controller: _customAmounts.putIfAbsent(
-                                person.id,
-                                () => TextEditingController(),
-                              ),
-                              onChanged: (_) => setState(() {}),
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                      decimal: true),
-                              inputFormatters: [
-                                FilteringTextInputFormatter.allow(
-                                    RegExp(r'^\d*\.?\d{0,2}')),
-                              ],
-                              style: GoogleFonts.inter(
-                                  fontSize: 14, fontWeight: FontWeight.w600),
-                              decoration: const InputDecoration(
-                                hintText: '₹0',
-                                isDense: true,
-                                contentPadding: EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 8),
-                              ),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(width: 8),
-                        Icon(
-                          selected
-                              ? Icons.check_circle_rounded
-                              : Icons.circle_outlined,
-                          color: selected
-                              ? AppTheme.primary
-                              : Colors.grey.withValues(alpha: 0.4),
-                          size: 24,
-                        ),
-                      ],
-                    ),
-                  ),
+          else ...[
+            _shareRow(
+              id: ExpenseSplit.me,
+              selected: _includeMe,
+              split: split,
+              avatar:
+                  const PersonAvatar(initials: 'Me', colorIndex: 0, size: 40),
+              name: 'Me',
+              subtitle: 'My share is covered by me',
+              onTap: () => setState(() {
+                _includeMe = !_includeMe;
+                if (!_includeMe) {
+                  _customAmounts.remove(ExpenseSplit.me)?.dispose();
+                }
+              }),
+            ),
+            for (final person in people)
+              _shareRow(
+                id: person.id,
+                selected: _selectedIds.contains(person.id),
+                split: split,
+                avatar: PersonAvatar(
+                  initials: person.initials,
+                  colorIndex: person.avatarColorIndex,
+                  size: 40,
                 ),
-              );
-            }),
+                name: person.name,
+                onTap: () => setState(() {
+                  if (!_selectedIds.remove(person.id)) {
+                    _selectedIds.add(person.id);
+                  } else {
+                    _customAmounts.remove(person.id)?.dispose();
+                  }
+                }),
+              ),
+          ],
 
-          if (_selectedIds.length >= 2 && split.totalPaise > 0) ...[
+          if (split.sharesInPaise.length >= 2 && split.totalPaise > 0) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(14),
@@ -308,7 +244,9 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
                   Expanded(
                     child: Text(
                       _equalSplit
-                          ? '${formatPaise(split.totalPaise)} split between ${_selectedIds.length} people'
+                          ? '${formatPaise(split.totalPaise)} split between '
+                              '${split.sharesInPaise.length} people'
+                              '${split.includesMe ? ' · you pay ${formatPaise(split.myPaise)}' : ''}'
                           : 'Assigned ${formatPaise(split.allocatedPaise)} of ${formatPaise(split.totalPaise)}',
                       style: GoogleFonts.inter(
                         fontSize: 14,
@@ -348,6 +286,110 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
           ),
           const SizedBox(height: 40),
         ],
+      ),
+    );
+  }
+
+  Widget _shareRow({
+    required String id,
+    required bool selected,
+    required ExpenseSplit split,
+    required Widget avatar,
+    required String name,
+    String? subtitle,
+    required VoidCallback onTap,
+  }) {
+    final share = split.sharesInPaise[id];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppTheme.primary.withValues(alpha: 0.06)
+                : Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? AppTheme.primary.withValues(alpha: 0.4)
+                  : Colors.grey.withValues(alpha: 0.15),
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              avatar,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle,
+                        style:
+                            GoogleFonts.inter(fontSize: 12, color: Colors.grey),
+                      ),
+                  ],
+                ),
+              ),
+              if (selected &&
+                  _equalSplit &&
+                  split.totalPaise > 0 &&
+                  share != null)
+                Text(
+                  formatPaise(share),
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primary,
+                  ),
+                ),
+              if (selected && !_equalSplit)
+                SizedBox(
+                  width: 100,
+                  child: TextField(
+                    controller: _customAmounts.putIfAbsent(
+                        id, TextEditingController.new),
+                    onChanged: (_) => setState(() {}),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(
+                          RegExp(r'^\d*\.?\d{0,2}')),
+                    ],
+                    style: GoogleFonts.inter(
+                        fontSize: 14, fontWeight: FontWeight.w600),
+                    decoration: const InputDecoration(
+                      hintText: '₹0',
+                      isDense: true,
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 8),
+              Icon(
+                selected ? Icons.check_circle_rounded : Icons.circle_outlined,
+                color: selected
+                    ? AppTheme.primary
+                    : Colors.grey.withValues(alpha: 0.4),
+                size: 24,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

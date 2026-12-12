@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'drive_backup.dart';
@@ -36,7 +37,6 @@ class Accounts extends ChangeNotifier {
   GoogleUser? google;
   SharedPreferences? _prefs;
   Future<void>? _sdkReady;
-  GoogleSignInAccount? _androidAccount;
 
   Future<void> start() async {
     final prefs = _prefs = await SharedPreferences.getInstance();
@@ -67,7 +67,6 @@ class Accounts extends ChangeNotifier {
           .authenticate(scopeHint: const [DriveBackup.scope]);
       await account.authorizationClient
           .authorizeScopes(const [DriveBackup.scope]);
-      _androidAccount = account;
       user = GoogleUser(account.id, account.email);
     }
     final prefs = _prefs!;
@@ -85,7 +84,6 @@ class Accounts extends ChangeNotifier {
     // The ID stays, so reconnecting the same account keeps its backup history.
     await _prefs!.remove(_emailKey);
     google = null;
-    _androidAccount = null;
     await ledger.connectDrive(null);
     notifyListeners();
     try {
@@ -108,16 +106,23 @@ class Accounts extends ChangeNotifier {
     return GoogleUser(data['sub'] as String, data['email'] as String);
   }
 
-  Future<GoogleSignInAccount?> _android(bool interactive) async {
-    if (_androidAccount != null) return _androidAccount;
-    await _sdkReady;
-    _androidAccount =
-        await GoogleSignIn.instance.attemptLightweightAuthentication();
-    if (_androidAccount == null && interactive) {
-      _androidAccount = await GoogleSignIn.instance
-          .authenticate(scopeHint: const [DriveBackup.scope]);
-    }
-    return _androidAccount;
+  /// Drive token for the saved account on Android. It asks Google's
+  /// authorization API for that account by email instead of signing in again:
+  /// sign-in shows an account picker whenever it cannot auto-select (several
+  /// accounts on the phone), which popped up on every launch.
+  static Future<GoogleSignInClientAuthorization?> _androidToken(
+      GoogleUser user, bool interactive) async {
+    final tokens = await GoogleSignInPlatform.instance
+        .clientAuthorizationTokensForScopes(
+            ClientAuthorizationTokensForScopesParameters(
+                request: AuthorizationRequestDetails(
+                    scopes: const [DriveBackup.scope],
+                    userId: user.id,
+                    email: user.email,
+                    promptIfUnauthorized: interactive)));
+    return tokens == null
+        ? null
+        : GoogleSignInClientAuthorization(accessToken: tokens.accessToken);
   }
 
   DriveBackup _driveFor(GoogleUser user) =>
@@ -133,18 +138,7 @@ class Accounts extends ChangeNotifier {
               ? await client.authorizeScopes(_webScopes)
               : await client.authorizationForScopes(_webScopes);
         } else {
-          final account = await _android(interactive);
-          if (account != null && account.id != user.id) {
-            _androidAccount = null;
-            throw StateError('Sign in with ${user.email} to back up.');
-          }
-          const scopes = [DriveBackup.scope];
-          token = account == null
-              ? null
-              : interactive
-                  ? await account.authorizationClient.authorizeScopes(scopes)
-                  : await account.authorizationClient
-                      .authorizationForScopes(scopes);
+          token = await _androidToken(user, interactive);
         }
         if (token == null) throw const DriveNeedsTap();
         return {'Authorization': 'Bearer ${token.accessToken}'};

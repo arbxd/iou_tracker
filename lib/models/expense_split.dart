@@ -1,21 +1,39 @@
 class ExpenseSplit {
+  /// Key for the user's own share. It counts towards the total but nobody
+  /// owes it, so no ledger entry is made for it.
+  static const me = '__me__';
+
   final int totalPaise;
   final Map<String, int> sharesInPaise;
 
   ExpenseSplit._(this.totalPaise, Map<String, int> shares)
       : sharesInPaise = Map.unmodifiable(shares);
 
-  factory ExpenseSplit.equal(String total, Set<String> personIds) {
+  /// Splits [total] equally. With [includeMe] the user takes one share too,
+  /// placed last so any leftover paise fall on the others.
+  factory ExpenseSplit.equal(String total, Set<String> personIds,
+      {bool includeMe = false}) {
     final totalPaise = parsePaise(total);
-    if (personIds.isEmpty) return ExpenseSplit._(totalPaise, {});
+    final ids = [...personIds.where((id) => id != me), if (includeMe) me];
+    if (ids.isEmpty) return ExpenseSplit._(totalPaise, {});
 
-    final baseShare = totalPaise ~/ personIds.length;
-    final extraPaise = totalPaise % personIds.length;
+    final baseShare = totalPaise ~/ ids.length;
+    final extraPaise = totalPaise % ids.length;
     return ExpenseSplit._(totalPaise, {
-      for (final (index, personId) in personIds.indexed)
+      for (final (index, personId) in ids.indexed)
         personId: baseShare + (index < extraPaise ? 1 : 0),
     });
   }
+
+  bool get includesMe => sharesInPaise.containsKey(me);
+
+  int get myPaise => sharesInPaise[me] ?? 0;
+
+  /// The shares other people owe: everything except the user's own.
+  Map<String, int> get owedShares => {
+        for (final e in sharesInPaise.entries)
+          if (e.key != me) e.key: e.value
+      };
 
   factory ExpenseSplit.custom(String total, Map<String, String> amounts) {
     return ExpenseSplit._(parsePaise(total), {
@@ -30,8 +48,10 @@ class ExpenseSplit {
     if (totalPaise <= 0) {
       throw const FormatException('Please enter a valid total amount');
     }
-    if (sharesInPaise.length < 2) {
-      throw const FormatException('Select at least 2 people to split');
+    if (owedShares.isEmpty || sharesInPaise.length < 2) {
+      throw FormatException(includesMe
+          ? 'Select at least 1 person to split with'
+          : 'Select at least 2 people to split');
     }
     if (sharesInPaise.values.any((share) => share <= 0)) {
       throw const FormatException('Assign at least ₹0.01 to each person');

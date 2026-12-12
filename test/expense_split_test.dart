@@ -45,4 +45,34 @@ void main() {
     final missing = ExpenseSplit.custom('.30', {'sam': '.30', 'alex': ''});
     expect(missing.validate, throwsFormatException);
   });
+
+  test('including me adds my share, leftover paise go to the others', () {
+    final split = ExpenseSplit.equal('100', {'sam', 'alex'}, includeMe: true);
+    split.validate();
+    expect(split.sharesInPaise,
+        {'sam': 3334, 'alex': 3333, ExpenseSplit.me: 3333});
+    expect(split.myPaise, 3333);
+    expect(split.owedShares, {'sam': 3334, 'alex': 3333});
+  });
+
+  test('me plus one person is a valid split; me alone is not', () {
+    final pair = ExpenseSplit.equal('90', {'sam'}, includeMe: true);
+    pair.validate();
+    expect(pair.owedShares, {'sam': 4500});
+    expect(ExpenseSplit.equal('90', {}, includeMe: true).validate,
+        throwsFormatException);
+    expect(ExpenseSplit.custom('90', {ExpenseSplit.me: '90'}).validate,
+        throwsFormatException);
+  });
+
+  test('custom split with my share must still add up', () {
+    final split =
+        ExpenseSplit.custom('100', {ExpenseSplit.me: '40', 'sam': '60'});
+    split.validate();
+    expect(split.owedShares, {'sam': 6000});
+    expect(
+        ExpenseSplit.custom('100', {ExpenseSplit.me: '40', 'sam': '50'})
+            .validate,
+        throwsFormatException);
+  });
 }
