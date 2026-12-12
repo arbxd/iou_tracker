@@ -5,7 +5,10 @@ import '../people/people_list_screen.dart';
 import '../settings/settings_screen.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, this.initialIndex = 0});
+
+  /// Tab shown first: 0 Dashboard, 1 People, 2 Settings.
+  final int initialIndex;
 
   /// From this width a navigation rail replaces the bottom bar.
   static const railBreakpoint = 720.0;
@@ -15,7 +18,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _currentIndex = 0;
+  late int _currentIndex = widget.initialIndex;
 
   final _pages = const [
     DashboardScreen(),

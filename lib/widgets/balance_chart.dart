@@ -122,27 +122,27 @@ class _BalanceChartState extends State<BalanceChart> {
                     ),
                   ),
                 ),
-                SegmentedButton<ChartPeriod>(
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    tapTargetSize: MaterialTapTargetSize.padded,
-                  ),
-                  segments: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
                     for (final p in ChartPeriod.values)
-                      ButtonSegment(
-                        value: p,
-                        label: Text(p.label),
-                        tooltip: p == ChartPeriod.all
+                      Tooltip(
+                        message: p == ChartPeriod.all
                             ? 'All time'
                             : 'Last ${p.label}',
+                        child: ChoiceChip(
+                          label: Text(p.label),
+                          showCheckmark: false,
+                          visualDensity: VisualDensity.compact,
+                          selected: _period == p,
+                          onSelected: (_) => setState(() {
+                            _period = p;
+                            _touchX = null;
+                          }),
+                        ),
                       ),
                   ],
-                  selected: {_period},
-                  onSelectionChanged: (s) => setState(() {
-                    _period = s.first;
-                    _touchX = null;
-                  }),
                 ),
               ],
             ),
@@ -203,18 +203,25 @@ class _BalanceChartState extends State<BalanceChart> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      DateFormat('d MMM yy').format(points.first.date),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant,
+                    Flexible(
+                      child: Text(
+                        DateFormat('d MMM yy').format(points.first.date),
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                    Text(
-                      'Today',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Today',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ],

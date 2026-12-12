@@ -6,6 +6,9 @@ import 'package:iou_tracker/models/ledger.dart';
 import 'package:iou_tracker/models/person.dart';
 import 'package:iou_tracker/screens/dashboard/dashboard_screen.dart';
 import 'package:iou_tracker/screens/dashboard/home_shell.dart';
+import 'package:iou_tracker/screens/debts/add_debt_screen.dart';
+import 'package:iou_tracker/screens/debts/debt_detail_screen.dart';
+import 'package:iou_tracker/screens/debts/split_expense_screen.dart';
 import 'package:iou_tracker/screens/history/transaction_history_screen.dart';
 import 'package:iou_tracker/screens/people/people_list_screen.dart';
 import 'package:iou_tracker/screens/people/person_detail_screen.dart';
@@ -115,6 +118,14 @@ void main() {
     'person': () => PersonDetailScreen(person: _book().people['long']!),
     'history': () => const TransactionHistoryScreen(),
     'shell': () => const HomeShell(),
+    'add debt': () => const AddDebtScreen(),
+    'repayment': () => AddDebtScreen(
+          preselectedPerson: _book().people['long']!,
+          repayment: true,
+          settle: true,
+        ),
+    'split': () => const SplitExpenseScreen(),
+    'transaction': () => const DebtDetailScreen(entryId: 'e1'),
   };
 
   for (final MapEntry(key: name, value: build) in screens.entries) {

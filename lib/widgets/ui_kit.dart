@@ -248,3 +248,31 @@ class RowAmount extends StatelessWidget {
     ),
   );
 }
+
+/// Two buttons side by side with equal widths, or stacked full width when
+/// the screen is narrow or the text is large.
+class ButtonPair extends StatelessWidget {
+  const ButtonPair({super.key, required this.first, required this.second});
+  final Widget first;
+  final Widget second;
+
+  @override
+  Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return LayoutBuilder(builder: (context, c) {
+      // Below this each half is too narrow for labels like "Record repayment".
+      if (c.maxWidth / textScale >= 440) {
+        return Row(children: [
+          Expanded(child: first),
+          const SizedBox(width: 8),
+          Expanded(child: second),
+        ]);
+      }
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        first,
+        const SizedBox(height: 8),
+        second,
+      ]);
+    });
+  }
+}

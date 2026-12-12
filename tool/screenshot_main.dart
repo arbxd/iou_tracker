@@ -3,8 +3,17 @@
 //
 //   flutter build web --release -t tool/screenshot_main.dart
 //   serve build/web, open /?theme=light (or dark)
+//   &screen=people|settings|person|history|add|repay|split|detail opens that
+//   screen directly (person/detail: Rahul and his latest transaction).
 import 'package:material_ui/material_ui.dart';
-import 'package:iou_tracker/app.dart';
+import 'package:iou_tracker/config/theme.dart';
+import 'package:iou_tracker/screens/dashboard/home_shell.dart';
+import 'package:iou_tracker/screens/debts/add_debt_screen.dart';
+import 'package:iou_tracker/screens/debts/debt_detail_screen.dart';
+import 'package:iou_tracker/screens/debts/split_expense_screen.dart';
+import 'package:iou_tracker/screens/history/transaction_history_screen.dart';
+import 'package:iou_tracker/screens/people/person_detail_screen.dart';
+import 'package:iou_tracker/services/ledger_controller.dart';
 import 'package:iou_tracker/models/ledger.dart';
 import 'package:iou_tracker/models/person.dart';
 import 'package:iou_tracker/services/accounts.dart';
@@ -55,6 +64,15 @@ Ledger demoLedger(DateTime now) {
   entry('karan', EntryKind.borrowed, 1500, days(4, 3), 'Groceries');
   entry('ananya', EntryKind.lent, 2200, days(6), 'Movie and dinner');
   entry('arjun', EntryKind.lent, 200, days(9), 'Chai and snacks');
+  // Due a week ago and still unpaid: shows under Overdue.
+  entries['e${n - 1}'] = LedgerEntry(
+      id: 'e${n - 1}',
+      personId: 'arjun',
+      kind: EntryKind.lent,
+      amountPaise: 20000,
+      date: now.subtract(days(9)),
+      note: 'Chai and snacks',
+      dueDate: now.subtract(days(7)));
   entry('priya', EntryKind.lent, 650, days(12), 'Cab share');
   entry('rahul', EntryKind.borrowed, 600, days(16), 'Lunch at the office');
   entry('sneha', EntryKind.lent, 1500, days(20), 'Hostel deposit');
@@ -82,5 +100,32 @@ void main() async {
           demoLedger(DateTime(today.year, today.month, today.day - 1, 20, 30)),
           'demo-${DateTime.now().millisecondsSinceEpoch}'));
   await accounts.start();
-  runApp(const IOUTrackerApp());
+  final screen = Uri.base.queryParameters['screen'];
+  final book = demoLedger(DateTime.now());
+  final rahul = book.people['rahul']!;
+  Widget home() => switch (screen) {
+        'people' => const HomeShell(initialIndex: 1),
+        'settings' => const HomeShell(initialIndex: 2),
+        'person' => PersonDetailScreen(person: rahul),
+        'history' => const TransactionHistoryScreen(),
+        'add' => const AddDebtScreen(),
+        'repay' => AddDebtScreen(preselectedPerson: rahul, repayment: true),
+        'split' => const SplitExpenseScreen(),
+        'detail' => DebtDetailScreen(entryId: book.history('rahul').first.id),
+        _ => const HomeShell(),
+      };
+  runApp(ValueListenableBuilder(
+      valueListenable: ThemeController.mode,
+      builder: (context, mode, _) => LedgerScope(
+          controller: accounts.ledger,
+          child: MaterialApp(
+              title: 'IOU Tracker',
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              themeMode: mode,
+              home: Builder(
+                  builder: (context) => LedgerScope.of(context).snapshot == null
+                      ? const SizedBox()
+                      : home())))));
 }

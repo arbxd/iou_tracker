@@ -158,24 +158,11 @@ class PersonDetailScreen extends StatelessWidget {
                       ),
                       if (balance != 0) ...[
                         const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            FilledButton.icon(
-                              onPressed: () => add(repayment: true),
-                              icon: const Icon(Icons.payments_outlined),
-                              label: const Text('Record repayment'),
-                            ),
-                            OutlinedButton.icon(
-                              onPressed: () =>
-                                  add(repayment: true, settle: true),
-                              icon: const Icon(Icons.done_all_rounded),
-                              label: Text(
-                                'Settle up · ${formatMoney(balance.abs())}',
-                              ),
-                            ),
-                          ],
+                        _PersonActions(
+                          onRepayment: () => add(repayment: true),
+                          onSettle: () => add(repayment: true, settle: true),
+                          settleHint:
+                              'Records a repayment of ${formatMoney(balance.abs())}',
                         ),
                       ],
                       if (history.isNotEmpty) ...[
@@ -217,4 +204,33 @@ class PersonDetailScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Record repayment and Settle up.
+class _PersonActions extends StatelessWidget {
+  const _PersonActions({
+    required this.onRepayment,
+    required this.onSettle,
+    required this.settleHint,
+  });
+  final VoidCallback onRepayment;
+  final VoidCallback onSettle;
+  final String settleHint;
+
+  @override
+  Widget build(BuildContext context) => ButtonPair(
+        first: FilledButton.icon(
+          onPressed: onRepayment,
+          icon: const Icon(Icons.payments_outlined),
+          label: const Text('Record repayment'),
+        ),
+        second: Tooltip(
+          message: settleHint,
+          child: OutlinedButton.icon(
+            onPressed: onSettle,
+            icon: const Icon(Icons.done_all_rounded),
+            label: const Text('Settle up'),
+          ),
+        ),
+      );
 }

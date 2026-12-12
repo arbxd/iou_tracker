@@ -12,6 +12,7 @@ import '../../services/ledger_controller.dart';
 Future<Person?> showAddPersonSheet(
   BuildContext context, {
   String? expectedVersion,
+  String initialName = '',
 }) async {
   final ledger = LedgerScope.read(context);
   final result = await showModalBottomSheet<(String, String?)>(
@@ -20,6 +21,7 @@ Future<Person?> showAddPersonSheet(
     showDragHandle: true,
     builder: (ctx) => _AddPersonForm(
       existing: ledger.book.people.values.map((p) => p.name).toList(),
+      initialName: initialName,
     ),
   );
   if (result == null || !context.mounted) return null;
@@ -45,15 +47,16 @@ Future<Person?> showAddPersonSheet(
 }
 
 class _AddPersonForm extends StatefulWidget {
-  const _AddPersonForm({required this.existing});
+  const _AddPersonForm({required this.existing, this.initialName = ''});
   final List<String> existing;
+  final String initialName;
 
   @override
   State<_AddPersonForm> createState() => _AddPersonFormState();
 }
 
 class _AddPersonFormState extends State<_AddPersonForm> {
-  final _name = TextEditingController();
+  late final _name = TextEditingController(text: widget.initialName);
   final _phone = TextEditingController();
   String? _error;
 

@@ -224,6 +224,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             ],
           ),
+          if (google != null || Accounts.supportsGoogle)
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
             child: Text(
