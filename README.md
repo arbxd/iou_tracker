@@ -36,11 +36,13 @@ built with Flutter. Your ledger stays on your device, with optional private Goog
 | ✅ | **Repayments** | Record a payment against a person's running balance, or settle up in full |
 | ↩️ | **Undo** | Deleted a transaction or a person by mistake? Tap Undo straight after |
 | 🔔 | **Payment reminders** | Write a friendly reminder with the amount and anything overdue, edit it, then copy it into WhatsApp, SMS or email. The app never sends anything itself |
+| ⏰ | **Due-date reminders (Android)** | Optional: a notification at 9 am on the day money you lent is due. Off until you turn it on in Settings |
 | 📄 | **CSV statements** | Save every transaction, or one person's, as a spreadsheet with running balances |
 | ✏️ | **Transaction history** | Search every transaction by name, note or amount, and filter by type, person or date range. Tap one for details, or hold it to edit or delete |
 | 📱 | **No account needed** | The app opens straight to your ledger, saved on your device |
 | ☁️ | **Google Drive backup (Android & web)** | One tap in Settings signs in and backs up automatically to your own private Drive app folder. On a new device, restore from the empty Dashboard |
 | 📤 | **Backup files** | No Google needed: export everything to a `.txt` file, optionally protected with a password (AES-256), and import it on any device. Also imports *Who Owes Me* backups; unprotected files use the same structure |
+| 🔒 | **Privacy on Android** | The ledger is encrypted on the phone with a key kept in Android's Keystore. Optional app lock (fingerprint, face or phone screen lock), and an option to hide the app in recent apps |
 | 🌗 | **Light & dark mode** | Follows your phone, or pick Light or Dark in Settings |
 
 ## 📸 Screenshots
@@ -105,7 +107,7 @@ Everyone can use the app on their device without an account. Google Drive backup
 | Layer | Choice |
 |---|---|
 | **Frontend** | Flutter (Dart) |
-| **Storage** | Local Sembast database (IndexedDB on web); optional backups in Google Drive `appDataFolder` |
+| **Storage** | Local Sembast database, encrypted on Android with a Keystore-held key (IndexedDB on web); optional backups in Google Drive `appDataFolder` |
 | **State** | A shared `LedgerController` notifies the dashboard, list and editor screens of changes |
 | **Navigation** | Plain `Navigator` push/pop |
 | **Charts & fonts** | Custom balance chart · bundled Inter variable font (SIL Open Font License) |
@@ -202,13 +204,18 @@ lib/
 │   ├── accounts.dart                 # The device ledger and optional Google account
 │   ├── ledger_controller.dart        # Shared ledger: edits, undo, backups
 │   ├── ledger_store.dart · local_ledger_store.dart   # On-device storage (Sembast / IndexedDB)
+│   ├── local_db_io.dart · local_db_web.dart          # Opens the database for each platform
+│   ├── ledger_encryption.dart · encrypted_database.dart   # Encrypted ledger on Android and the safe move to it
 │   ├── ledger_file.dart              # Backup files (Who Owes Me structure)
 │   ├── backup_crypto.dart            # Optional password protection for backup files
 │   ├── drive_backup.dart             # Private, versioned Google Drive backups
 │   ├── statement.dart                # CSV statements and reminder messages
+│   ├── due_reminders.dart            # Optional due-date notifications
+│   ├── app_lock.dart · privacy_controller.dart   # App lock and "Hide in recent apps"
 │   └── theme_controller.dart         # Light, dark or system theme
 ├── widgets/
 │   ├── ui_kit.dart                   # Page layout, rows, empty states, undo snack bar
+│   ├── app_lock_gate.dart            # Lock screen shown over the app
 │   ├── balance_card.dart · balance_chart.dart · debt_tile.dart
 │   └── person_avatar.dart · person_picker.dart
 └── screens/

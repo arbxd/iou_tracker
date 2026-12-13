@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'config/theme.dart';
 import 'services/accounts.dart';
+import 'services/due_reminders.dart';
 import 'services/ledger_controller.dart';
 import 'services/theme_controller.dart';
 import 'screens/dashboard/home_shell.dart';
+import 'widgets/app_lock_gate.dart';
 
 class IOUTrackerApp extends StatelessWidget {
   const IOUTrackerApp({super.key});
@@ -20,6 +22,8 @@ class IOUTrackerApp extends StatelessWidget {
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: mode,
+        builder: (context, child) =>
+            _ReminderSync(child: AppLockGate(child: child!)),
         home: const _LedgerHome(),
       ),
     ),
@@ -51,5 +55,43 @@ class _LedgerHome extends StatelessWidget {
               ),
       ),
     );
+  }
+}
+
+/// Keeps due-date reminders in step with the ledger while they are on.
+class _ReminderSync extends StatefulWidget {
+  const _ReminderSync({required this.child});
+  final Widget child;
+
+  @override
+  State<_ReminderSync> createState() => _ReminderSyncState();
+}
+
+class _ReminderSyncState extends State<_ReminderSync> {
+  String? _synced;
+
+  @override
+  void initState() {
+    super.initState();
+    DueReminders.enabled.addListener(_enabledChanged);
+  }
+
+  @override
+  void dispose() {
+    DueReminders.enabled.removeListener(_enabledChanged);
+    super.dispose();
+  }
+
+  void _enabledChanged() => _synced = null;
+
+  @override
+  Widget build(BuildContext context) {
+    final ledger = LedgerScope.of(context);
+    final version = ledger.snapshot?.version;
+    if (DueReminders.enabled.value && version != null && version != _synced) {
+      _synced = version;
+      DueReminders.sync(ledger.book);
+    }
+    return widget.child;
   }
 }

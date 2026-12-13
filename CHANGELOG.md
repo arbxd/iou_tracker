@@ -11,8 +11,22 @@
 - Undo after deleting a transaction or a person.
 - Payment reminders: an editable message you copy and send yourself.
 - CSV statements for everyone or one person.
+- Android: optional app lock using your fingerprint, face or phone screen
+  lock. It can't lock you out: it is turned on only after one successful
+  check and turns itself off if the phone no longer has a screen lock.
+- Android: optional due-date reminders, a notification at 9 am on the day
+  money you lent is due. Permission is asked for only when you turn it on.
+- Android: optional "Hide in recent apps".
 - Layouts for tablets and desktop (side navigation from 720 px wide) and for
   large system text.
+
+### Privacy
+- Android: the ledger is now encrypted on the phone (ChaCha20-Poly1305, key
+  in the Android Keystore). Existing data moves across automatically on first
+  launch; if that fails, nothing is lost and it is tried again next launch.
+- Because the key cannot leave the phone, the ledger is no longer included
+  in Android's own device backup. Use Google Drive backup or a backup file to
+  move to a new phone.
 
 ### Improved
 - Screens no longer recompute balances and history on every rebuild, and

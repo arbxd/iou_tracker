@@ -25,12 +25,22 @@ amounts, dates and notes) are saved only on your device: in the app's storage on
 Android, or in your browser's storage on the web. The developer has no access to
 them. Uninstalling the app, or clearing the site's data in your browser, deletes
 them.</p>
-<p>On Android you can also turn on <em>Settings → Privacy → Hide in recent apps</em>, which blanks the app in the app switcher and blocks screenshots.</p>
-<p>On Android, if your phone's own backup is turned on (<em>Settings → Google →
-Backup</em> on most phones), Android includes the app's data in that backup to
-your Google account, as it does for most apps, so it can come back when you set
-up a new phone. Google encrypts these device backups, and the developer cannot
-access them. You can turn this off in your phone's settings.</p>
+<p>On Android the ledger is encrypted on the phone (ChaCha20-Poly1305 with a
+256-bit key held in Android's hardware-backed Keystore). That key never leaves the
+phone, so the ledger is left out of Android's own device backup and
+phone-to-phone transfer, where it could not be read anyway. To move to a new
+phone, use the app's Google Drive backup or a backup file. The app's settings,
+such as the theme and the email of a connected Google account, can still be
+included in your phone's own backup (encrypted by Google; the developer cannot
+access it).</p>
+<p>Optional Android settings under <em>Settings → Privacy</em>:</p>
+<ul>
+  <li><em>App lock</em> asks for your fingerprint, face or phone screen lock to
+  open the app. The check is done by Android; the app never sees your
+  fingerprint, face or PIN.</li>
+  <li><em>Hide in recent apps</em> blanks the app in the app switcher and blocks
+  screenshots.</li>
+</ul>
 
 <h2>Optional Google sign-in and Drive backup</h2>
 <p>You can use IOU Tracker without an account. If you choose to connect a Google
@@ -72,6 +82,11 @@ app reads only the file you pick.</p>
 wherever you choose. It is not encrypted. A payment reminder is a message you
 can edit and copy; the app does not send it. You send it yourself from the app
 you paste it into.</p>
+<p>If you turn on <em>Settings → Reminders → Due-date reminders</em> on Android,
+the app asks for permission to show notifications and schedules them on your
+phone for the mornings money you lent is due. They are created and shown
+entirely on your device; nothing is sent anywhere. Names and amounts are hidden
+on the lock screen.</p>
 
 <h2>Web version</h2>
 <p>The Android app includes everything it needs and goes online only for Google

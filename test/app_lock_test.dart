@@ -1,0 +1,174 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:iou_tracker/services/app_lock.dart';
+import 'package:iou_tracker/widgets/app_lock_gate.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeAuth implements DeviceAuth {
+  bool available = true;
+  final results = <UnlockResult>[];
+  final reasons = <String>[];
+
+  @override
+  Future<bool> isAvailable() async => available;
+
+  @override
+  Future<UnlockResult> authenticate(String reason) async {
+    reasons.add(reason);
+    return results.isEmpty ? UnlockResult.unlocked : results.removeAt(0);
+  }
+}
+
+void main() {
+  late _FakeAuth auth;
+  var now = DateTime(2026, 12, 13, 10);
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    AppLock.reset();
+    auth = _FakeAuth();
+    AppLock.auth = auth;
+    AppLock.clock = () => now;
+  });
+  tearDown(AppLock.reset);
+
+  // As on Android, the only platform with the lock. Widget tests must not
+  // leave the override set, so it is only on while loading.
+  Future<void> load() async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      await AppLock.load();
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  }
+
+  Future<void> pumpApp(WidgetTester tester) => tester.pumpWidget(
+    MaterialApp(
+      builder: (context, child) => AppLockGate(child: child!),
+      home: const Scaffold(body: Text('Balances')),
+    ),
+  );
+
+  group('turning it on', () {
+    test('needs a phone screen lock', () async {
+      auth.available = false;
+      expect(await AppLock.enable(), contains('Set up a screen lock'));
+      expect(AppLock.enabled.value, isFalse);
+      expect(auth.reasons, isEmpty);
+    });
+
+    test(
+      'needs one successful check, so a broken setup is never saved',
+      () async {
+        auth.results.add(UnlockResult.cancelled);
+        expect(await AppLock.enable(), 'App lock was not turned on.');
+        expect(AppLock.enabled.value, isFalse);
+
+        expect(await AppLock.enable(), isNull);
+        expect(AppLock.enabled.value, isTrue);
+        expect(AppLock.locked.value, isFalse, reason: 'no lock right after');
+        final prefs = await SharedPreferences.getInstance();
+        expect(prefs.getBool('app_lock'), isTrue);
+      },
+    );
+  });
+
+  test('locks at start-up only when it is on', () async {
+    await load();
+    expect(AppLock.locked.value, isFalse);
+
+    SharedPreferences.setMockInitialValues({'app_lock': true});
+    await load();
+    expect(AppLock.locked.value, isTrue);
+  });
+
+  test('locks again only after 30 seconds away', () async {
+    await AppLock.enable();
+    AppLock.left();
+    now = now.add(const Duration(seconds: 29));
+    AppLock.returned();
+    expect(AppLock.locked.value, isFalse);
+
+    AppLock.left();
+    now = now.add(const Duration(seconds: 30));
+    AppLock.returned();
+    expect(AppLock.locked.value, isTrue);
+  });
+
+  test('the phone PIN screen during a check does not relock', () async {
+    await AppLock.enable();
+    AppLock.locked.value = true;
+    auth.results.add(UnlockResult.unlocked);
+    final unlocking = AppLock.unlock();
+    AppLock.left(); // the system PIN screen covers the app
+    now = now.add(const Duration(minutes: 2));
+    await unlocking;
+    AppLock.returned();
+    expect(AppLock.locked.value, isFalse);
+  });
+
+  test('a phone with no screen lock any more is never locked out', () async {
+    await AppLock.enable();
+    AppLock.locked.value = true;
+    auth.available = false;
+    expect(await AppLock.unlock(), UnlockResult.unavailable);
+    expect(AppLock.locked.value, isFalse);
+    expect(AppLock.enabled.value, isFalse);
+  });
+
+  testWidgets('the lock screen covers the app until the check passes', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'app_lock': true});
+    await load();
+    auth.results.add(UnlockResult.cancelled);
+    await pumpApp(tester);
+    await tester.pumpAndSettle();
+
+    // Asked once automatically; a cancel leaves it locked with a button.
+    expect(auth.reasons, ['Unlock IOU Tracker']);
+    expect(find.text('IOU Tracker is locked'), findsOneWidget);
+    expect(find.text('Balances').hitTestable(), findsNothing);
+
+    await tester.tap(find.text('Unlock'));
+    await tester.pumpAndSettle();
+    expect(auth.reasons, hasLength(2));
+    expect(find.text('IOU Tracker is locked'), findsNothing);
+    expect(find.text('Balances').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('too many attempts says so and keeps it locked', (tester) async {
+    SharedPreferences.setMockInitialValues({'app_lock': true});
+    await load();
+    auth.results.add(UnlockResult.lockedOut);
+    await pumpApp(tester);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Too many attempts. Try again in a moment.'),
+      findsOneWidget,
+    );
+    expect(find.text('IOU Tracker is locked'), findsOneWidget);
+  });
+
+  testWidgets('relocks after time away and asks again', (tester) async {
+    await AppLock.enable();
+    await pumpApp(tester);
+    expect(find.text('IOU Tracker is locked'), findsNothing);
+
+    auth.results.add(UnlockResult.cancelled);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    now = now.add(const Duration(minutes: 5));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    expect(find.text('IOU Tracker is locked'), findsOneWidget);
+    expect(auth.reasons.last, 'Unlock IOU Tracker');
+  });
+}

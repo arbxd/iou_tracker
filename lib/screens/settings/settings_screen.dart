@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../config/app_info.dart';
 import '../../config/theme.dart';
 import '../../services/accounts.dart';
+import '../../services/app_lock.dart';
+import '../../services/due_reminders.dart';
 import '../../services/ledger_controller.dart';
 import '../../services/privacy_controller.dart';
 import '../../services/theme_controller.dart';
@@ -276,6 +278,30 @@ class SettingsScreen extends StatelessWidget {
             TileGroup(
               children: [
                 ValueListenableBuilder<bool>(
+                  valueListenable: AppLock.enabled,
+                  builder: (context, on, _) => SwitchListTile(
+                    secondary: Icon(Icons.lock_outline, color: scheme.primary),
+                    title: const Text('App lock'),
+                    subtitle: const Text(
+                      'Ask for your fingerprint, face or phone screen lock '
+                      'to open the app',
+                    ),
+                    value: on,
+                    onChanged: (value) async {
+                      String? problem;
+                      if (value) {
+                        problem = await AppLock.enable();
+                      } else {
+                        await AppLock.disable();
+                      }
+                      if (problem != null && context.mounted) {
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text(problem)));
+                      }
+                    },
+                  ),
+                ),
+                ValueListenableBuilder<bool>(
                   valueListenable: PrivacyController.hideInRecents,
                   builder: (context, hide, _) => SwitchListTile(
                     secondary: Icon(
@@ -297,6 +323,40 @@ class SettingsScreen extends StatelessWidget {
                             SnackBar(content: Text('Could not change it: $e')),
                           );
                         }
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (DueReminders.supported) ...[
+            const SectionHeader('Reminders'),
+            TileGroup(
+              children: [
+                ValueListenableBuilder<bool>(
+                  valueListenable: DueReminders.enabled,
+                  builder: (context, on, _) => SwitchListTile(
+                    secondary: Icon(
+                      Icons.notifications_outlined,
+                      color: scheme.primary,
+                    ),
+                    title: const Text('Due-date reminders'),
+                    subtitle: const Text(
+                      'A notification at 9 am on the day money you lent is '
+                      'due',
+                    ),
+                    value: on,
+                    onChanged: (value) async {
+                      String? problem;
+                      if (value) {
+                        problem = await DueReminders.enable(ledger.book);
+                      } else {
+                        await DueReminders.disable();
+                      }
+                      if (problem != null && context.mounted) {
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text(problem)));
                       }
                     },
                   ),
