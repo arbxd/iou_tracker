@@ -6,6 +6,7 @@ import '../../models/ledger.dart';
 import '../../models/person.dart';
 import '../../services/accounts.dart';
 import '../../services/ledger_controller.dart';
+import '../../services/ledger_encryption.dart';
 import '../../utils/money_format.dart';
 import '../../widgets/balance_card.dart';
 import '../../widgets/debt_tile.dart';
@@ -90,6 +91,21 @@ class DashboardScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
+          ValueListenableBuilder(
+            valueListenable: unreadableLedgerSetAside,
+            builder: (context, setAside, _) => setAside && book.people.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: ErrorBanner(
+                      message:
+                          'This phone could no longer unlock the IOU data '
+                          'saved on it, so the app started empty. Restore '
+                          'your Google Drive backup or a backup file from '
+                          'Settings → Backup & restore.',
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
           BalanceCard(owedToYouPaise: owed, youOwePaise: owe),
           const SizedBox(height: 16),
           _QuickActions(

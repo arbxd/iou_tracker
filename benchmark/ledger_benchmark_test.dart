@@ -13,7 +13,9 @@ import 'package:iou_tracker/models/ledger.dart';
 import 'package:iou_tracker/models/person.dart';
 import 'package:iou_tracker/screens/dashboard/dashboard_screen.dart';
 import 'package:iou_tracker/screens/history/transaction_history_screen.dart';
+import 'package:iou_tracker/services/encrypted_database.dart';
 import 'package:iou_tracker/services/ledger_controller.dart';
+import 'package:iou_tracker/services/ledger_encryption.dart';
 import 'package:iou_tracker/services/ledger_file.dart';
 import 'package:iou_tracker/services/ledger_store.dart';
 import 'package:iou_tracker/services/local_ledger_store.dart';
@@ -65,6 +67,16 @@ Future<double> time(Future<void> Function() body, {int runs = 5}) async {
   }
   samples.sort();
   return samples[samples.length ~/ 2];
+}
+
+double moveMs = 0;
+
+class _Keys implements LedgerKeyStore {
+  List<int>? key;
+  @override
+  Future<List<int>?> read() async => key;
+  @override
+  Future<void> write(List<int> value) async => key = value;
 }
 
 void main() {
@@ -177,6 +189,85 @@ void main() {
       print(rows.last);
       ledger.dispose();
       await db.close();
+
+      report(
+        n,
+        'open database (start-up)',
+        await time(() async {
+          await (await databaseFactoryIo.openDatabase('${dir.path}/b.db'))
+              .close();
+        }),
+      );
+
+      // The same ledger encrypted, as the app stores it on Android.
+      final codec = ledgerCodec(newLedgerKey());
+      final encPath = '${dir.path}/e.db';
+      final edb = await databaseFactoryIo.openDatabase(encPath, codec: codec);
+      final estore = LocalLedgerStore(owner, database: Future.value(edb));
+      await estore.save('empty', LedgerSnapshot(book, 'v0'));
+      final eledger = LedgerController(estore);
+      await eledger.refresh();
+      report(
+        n,
+        'encrypted: load (read + parse)',
+        await time(() async {
+          await estore.read();
+        }),
+      );
+      report(
+        n,
+        'encrypted: add one transaction',
+        await time(() async {
+          await eledger.change((b) {
+            final id = 'new${nextId++}';
+            b.entries[id] = LedgerEntry(
+              id: id,
+              personId: 'p1',
+              kind: EntryKind.lent,
+              amountPaise: 500,
+              date: DateTime(2026),
+            );
+          });
+        }),
+      );
+      eledger.dispose();
+      await edb.close();
+      report(
+        n,
+        'encrypted: open database',
+        await time(() async {
+          await (await databaseFactoryIo.openDatabase(
+            encPath,
+            codec: codec,
+          )).close();
+        }),
+      );
+      report(
+        n,
+        'one-time move to encrypted',
+        await time(runs: 3, () async {
+          final move = await Directory.systemTemp.createTemp('iou_move');
+          final plainDb = await databaseFactoryIo.openDatabase(
+            '${move.path}/$plainLedgerFile',
+          );
+          await LocalLedgerStore(
+            owner,
+            database: Future.value(plainDb),
+          ).save('empty', LedgerSnapshot(book, 'v0'));
+          await plainDb.close();
+          final watch = Stopwatch()..start();
+          await (await openEncryptedLedger(move.path, _Keys())).close();
+          watch.stop();
+          moveMs = watch.elapsedMicroseconds / 1000;
+          await move.delete(recursive: true);
+        }),
+      );
+      rows.add(
+        '$n  (move itself, excluding setup: '
+        '${moveMs.toStringAsFixed(0)} ms)',
+      );
+      // ignore: avoid_print
+      print(rows.last);
       await dir.delete(recursive: true);
     }
   }, timeout: const Timeout(Duration(minutes: 20)));

@@ -43,6 +43,32 @@ only on the query once per query instead of once per transaction.
 
 Database file after the seven timed saves: 0.2 MB, 1.6 MB and 8.2 MB.
 
+## Encrypted storage (Android)
+
+On Android the database is encrypted with a Sembast codec. Sembast calls the
+codec synchronously, so the cipher has to run in Dart rather than on the
+platform. A 1.6 MB record took about 230 ms to encrypt with the `cryptography`
+package's Dart AES-256-GCM and about 75 ms with its ChaCha20-Poly1305, an
+equally strong 256-bit authenticated cipher, so the database uses
+ChaCha20-Poly1305. (Password-protected backup files keep AES-256-GCM.)
+
+A separate run (timings vary by about 20% between runs on this machine),
+ChaCha20-Poly1305, milliseconds:
+
+| Operation | 1k plain | 1k encrypted | 10k plain | 10k encrypted | 50k plain | 50k encrypted |
+|---|---:|---:|---:|---:|---:|---:|
+| Open database (start-up) | 4.6 | 15.3 | 32.1 | 147 | 145 | 659 |
+| Load (read + parse) | 13.3 | 9.6 | 73.9 | 58.4 | 338 | 308 |
+| Add one transaction (save) | 15.3 | 19.4 | 81.9 | 195 | 338 | 826 |
+| One-time move to encrypted | | 127 | | 542 | | 2,698 |
+
+Once the database is open, reads come from memory, so loading costs the same
+either way. The one-time move happens once, at the first launch after
+updating, before the ledger appears. At 1,000 transactions encryption adds
+about 5 ms to a save; at 10,000 a save takes about 0.2 s on desktop, which
+is acceptable for a ledger that size. Moving to one record per transaction
+(see below) would make saves independent of ledger size, encrypted or not.
+
 ## Conclusions
 
 - Screens now read balances and history without recomputing them, so a
