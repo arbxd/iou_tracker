@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. The ledger is encrypted with a key that never
+     leaves this phone's Keystore, so a copy restored onto another phone
+     could not be read: keep it and the key store out of device backups.
+     People move their data with the app's own Drive or file backup. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="iou-ledgers.enc.db" />
+        <exclude domain="file" path="iou-ledgers.enc.db.tmp" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+        <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="iou-ledgers.enc.db" />
+        <exclude domain="file" path="iou-ledgers.enc.db.tmp" />
+        <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+        <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
+    </device-transfer>
+</data-extraction-rules>

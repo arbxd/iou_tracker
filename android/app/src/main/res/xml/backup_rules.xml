@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and earlier. See data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="file" path="iou-ledgers.enc.db" />
+    <exclude domain="file" path="iou-ledgers.enc.db.tmp" />
+    <exclude domain="sharedpref" path="FlutterSecureStorage.xml" />
+    <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml" />
+</full-backup-content>

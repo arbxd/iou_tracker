@@ -20,12 +20,15 @@ val releaseKeyPassword = credential("keyPassword", "IOU_KEY_PASSWORD")
 
 android {
     namespace = "com.example.iou_tracker"
-    compileSdk = flutter.compileSdkVersion
+    // 37 is the minimum flutter_local_notifications builds against.
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // Needed by flutter_local_notifications for scheduling on older Android.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -75,4 +78,10 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // The app lock's biometric prompt needs an AppCompat launch theme.
+    implementation("androidx.appcompat:appcompat:1.7.1")
 }
