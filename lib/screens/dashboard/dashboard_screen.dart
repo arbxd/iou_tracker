@@ -255,13 +255,20 @@ class _QuickActionButton extends StatelessWidget {
                     color: action.primary ? fg : scheme.primary,
                   ),
                   const SizedBox(height: 6),
-                  Text(
-                    action.label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: fg,
+                  // One line: with large system text, shrink a long label
+                  // slightly rather than break it mid-word.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      action.label,
+                      maxLines: 1,
+                      softWrap: false,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: fg,
+                      ),
                     ),
                   ),
                 ],

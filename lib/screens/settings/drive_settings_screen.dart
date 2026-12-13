@@ -192,8 +192,13 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
                 ? 'This device’s ledger is backed up.'
                 : 'Your ledger is saved on this device.',
           ),
-          const Text(
-            'Allow private app-folder access to back up after edits. On another device, choose a backup to restore.',
+          Text(
+            ledger.backupNeedsTap
+                ? 'Google wants you to confirm access again before the next '
+                      'backup. Tap Back up now to continue.'
+                : 'Backs up automatically after each change, to a private '
+                      'folder in your Drive that only IOU Tracker can open. '
+                      'On another device, sign in and restore a backup below.',
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -237,10 +242,10 @@ class _DriveSettingsScreenState extends State<DriveSettingsScreen> {
               ListTile(
                 leading: const Icon(Icons.history),
                 title: Text(
-                  DateFormat('d MMM yyyy, h:mm:ss a')
-                      .format(revision.createdAt),
+                  DateFormat('d MMM yyyy').format(revision.createdAt),
                 ),
                 subtitle: Text(
+                  '${DateFormat('h:mm:ss a').format(revision.createdAt)} · '
                   '${revision.people} people · ${revision.entries} transactions',
                 ),
                 trailing: TextButton(
