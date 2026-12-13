@@ -20,39 +20,38 @@ class DueReminder {
   String toString() => 'DueReminder($id, $at, $title, $body)';
 }
 
-/// Reminders for money you lent that falls due today or later, at [hour]
-/// on the due date, soonest first. Only for people who still owe you, so a
-/// settled balance has nothing pending.
+/// Reminders for loans you made that fall due today or later and are not
+/// yet paid off, at [hour] on the due date, soonest first. Each shows what
+/// is still unpaid of that loan.
 List<DueReminder> dueReminders(
   Ledger book,
   DateTime now, {
   int hour = 9,
   int limit = 60,
 }) {
-  final balances = book.balances;
   final shortDate = DateFormat('d MMM');
-  final due =
-      [
-        for (final e in book.entries.values)
-          if (e.kind == EntryKind.lent &&
-              e.dueDate != null &&
-              (balances[e.personId] ?? 0) > 0)
-            (
-              e,
-              DateTime(e.dueDate!.year, e.dueDate!.month, e.dueDate!.day, hour),
-            ),
-      ].where((d) => d.$2.isAfter(now)).toList()..sort(
-        (a, b) => a.$2.compareTo(b.$2),
-      );
+  final due = <(LedgerEntry, int, DateTime)>[];
+  for (final MapEntry(key: id, value: left) in book.unpaidLoans.entries) {
+    final e = book.entries[id]!;
+    final d = e.dueDate;
+    if (d == null) continue;
+    final at = DateTime(d.year, d.month, d.day, hour);
+    if (at.isAfter(now)) due.add((e, left, at));
+  }
+  due.sort((a, b) => a.$3.compareTo(b.$3));
+
+  String amount(LedgerEntry e, int left) => left == e.amountPaise
+      ? formatMoney(left)
+      : '${formatMoney(left)} still unpaid of ${formatMoney(e.amountPaise)}';
 
   return [
-    for (final (i, (e, at)) in due.take(limit).indexed)
+    for (final (i, (e, left, at)) in due.take(limit).indexed)
       DueReminder(
         i + 1,
         at,
         'Payment due today',
-        '${book.people[e.personId]?.name ?? 'Someone'}: '
-            '${formatMoney(e.amountPaise)} lent on ${shortDate.format(e.date)}'
+        '${book.people[e.personId]?.name ?? 'Someone'}: ${amount(e, left)} '
+            'lent on ${shortDate.format(e.date)}'
             '${e.note == null || e.note!.trim().isEmpty ? '' : ' (${e.note!.trim()})'}'
             ' is due today.',
       ),

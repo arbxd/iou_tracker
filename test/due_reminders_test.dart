@@ -113,6 +113,44 @@ void main() {
     );
   });
 
+  test('a partly repaid loan shows what is still unpaid', () {
+    final b = Ledger()
+      ..people['asha'] = _person('asha', 'Asha')
+      ..entries['a1'] = _entry(
+        'a1',
+        'asha',
+        EntryKind.lent,
+        50000,
+        due: DateTime(2026, 12, 20),
+      )
+      ..entries['r1'] = _entry('r1', 'asha', EntryKind.received, 20000);
+    expect(
+      dueReminders(b, now).single.body,
+      'Asha: ₹300 still unpaid of ₹500 lent on 1 Dec is due today.',
+    );
+  });
+
+  test('a paid-off loan has no reminder even if they owe on another', () {
+    final b = Ledger()
+      ..people['asha'] = _person('asha', 'Asha')
+      ..entries['a1'] = _entry(
+        'a1',
+        'asha',
+        EntryKind.lent,
+        50000,
+        due: DateTime(2026, 12, 20),
+      )
+      ..entries['r1'] = _entry('r1', 'asha', EntryKind.received, 50000)
+      ..entries['a2'] = LedgerEntry(
+        id: 'a2',
+        personId: 'asha',
+        kind: EntryKind.lent,
+        amountPaise: 10000,
+        date: DateTime(2026, 12, 2),
+      );
+    expect(dueReminders(b, now), isEmpty);
+  });
+
   test('borrowed money never makes a reminder', () {
     final b = Ledger()
       ..people['asha'] = _person('asha', 'Asha')

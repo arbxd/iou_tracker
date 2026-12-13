@@ -24,35 +24,28 @@ class OverdueBalance {
   const OverdueBalance(this.personId, this.paise, this.since);
   final String personId;
 
-  /// What they still owe, capped at the overdue loans' total.
+  /// What is still unpaid of their loans that are past due.
   final int paise;
 
-  /// The earliest missed due date.
+  /// The earliest missed due date among those loans.
   final DateTime since;
 }
 
-/// People who still owe you and have a loan whose due date has passed.
+/// People with loans past their due date that are not yet paid off.
 List<OverdueBalance> overdueBalances(Ledger book, DateTime now) {
   final today = DateTime(now.year, now.month, now.day);
   final overdue = <String, (int, DateTime)>{};
-  for (final e in book.entries.values) {
+  for (final MapEntry(key: id, value: unpaid) in book.unpaidLoans.entries) {
+    final e = book.entries[id]!;
     final due = e.dueDate;
-    if (e.kind != EntryKind.lent || due == null || !due.isBefore(today)) {
-      continue;
-    }
+    if (due == null || !due.isBefore(today)) continue;
     final (sum, since) = overdue[e.personId] ?? (0, due);
-    overdue[e.personId] = (
-      sum + e.amountPaise,
-      due.isBefore(since) ? due : since,
-    );
+    overdue[e.personId] = (sum + unpaid, due.isBefore(since) ? due : since);
   }
-  final balances = book.balances;
-  final result = [
+  return [
     for (final MapEntry(key: id, value: (sum, since)) in overdue.entries)
-      if ((balances[id] ?? 0) > 0)
-        OverdueBalance(id, balances[id]! < sum ? balances[id]! : sum, since),
+      OverdueBalance(id, sum, since),
   ]..sort((a, b) => a.since.compareTo(b.since));
-  return result;
 }
 
 class DashboardScreen extends StatelessWidget {

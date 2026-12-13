@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -60,6 +63,7 @@ class AppLock {
   AppLock._();
 
   static const _prefsKey = 'app_lock';
+  static const _channel = MethodChannel('iou_tracker/privacy');
   static const relockAfter = Duration(seconds: 30);
 
   static DeviceAuth auth = LocalDeviceAuth();
@@ -84,6 +88,7 @@ class AppLock {
       enabled.value = false;
     }
     locked.value = enabled.value;
+    if (enabled.value) _showInRecents(false);
   }
 
   /// Turns the lock on after a successful check. Returns why it could not
@@ -150,7 +155,17 @@ class AppLock {
     }
   }
 
+  /// While the lock is on, the recent-apps preview would show the last
+  /// screen to anyone, so it is left blank (Android 13 and later).
+  static void _showInRecents(bool show) => unawaited(
+    _channel
+        .invokeMethod<void>('setRecentsPreview', show)
+        // Older Android or tests: the lock itself still works.
+        .catchError((Object _) {}),
+  );
+
   static Future<void> _save(bool on) async {
+    _showInRecents(!on);
     enabled.value = on;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefsKey, on);

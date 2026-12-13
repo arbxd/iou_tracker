@@ -67,7 +67,18 @@ void main() {
     );
     expect(
       Statement.fileName(DateTime(2026, 3, 4), person: book.people['b']),
-      'IOU-Statement--HYPERLINK-x--2026-03-04.csv',
+      'IOU-Statement-HYPERLINK-x-2026-03-04.csv',
+    );
+    expect(
+      Statement.fileName(
+        DateTime(2026, 3, 4),
+        person: person('c', '  आशा  राव '),
+      ),
+      'IOU-Statement-आशा-राव-2026-03-04.csv',
+    );
+    expect(
+      Statement.fileName(DateTime(2026, 3, 4), person: person('d', '!!!')),
+      'IOU-Statement-person-2026-03-04.csv',
     );
   });
 

@@ -21,7 +21,86 @@ LedgerEntry entry(String id, String personId, int paise, {int day = 1}) =>
       date: DateTime(2026, 1, day),
     );
 
+LedgerEntry move(String id, EntryKind kind, int paise, int day) => LedgerEntry(
+  id: id,
+  personId: 'a',
+  kind: kind,
+  amountPaise: paise,
+  date: DateTime(2026, 1, day),
+);
+
 void main() {
+  group('unpaid loans', () {
+    Map<String, int> unpaid(List<LedgerEntry> entries) => Ledger(
+      people: {'a': person('a')},
+      entries: {for (final e in entries) e.id: e},
+    ).unpaidLoans;
+
+    test('repayments pay off the oldest loan first', () {
+      expect(
+        unpaid([
+          move('l1', EntryKind.lent, 500, 1),
+          move('l2', EntryKind.lent, 300, 2),
+          move('r', EntryKind.received, 600, 3),
+        ]),
+        {'l2': 200},
+      );
+    });
+
+    test('a repayment before a later loan does not touch it', () {
+      expect(
+        unpaid([
+          move('l1', EntryKind.lent, 500, 1),
+          move('r', EntryKind.received, 500, 2),
+          move('l2', EntryKind.lent, 300, 3),
+        ]),
+        {'l2': 300},
+      );
+    });
+
+    test('borrowing cancels out what they owe, and the reverse', () {
+      expect(
+        unpaid([
+          move('b', EntryKind.borrowed, 200, 1),
+          move('l1', EntryKind.lent, 500, 2),
+          move('l2', EntryKind.lent, 100, 3),
+        ]),
+        {'l1': 300, 'l2': 100},
+        reason: 'the first ₹2 of the loan clears what you owed',
+      );
+      expect(
+        unpaid([
+          move('l1', EntryKind.lent, 500, 1),
+          move('b', EntryKind.borrowed, 800, 2),
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('they add up to a positive balance and follow edits', () {
+      final book = Ledger(
+        people: {'a': person('a')},
+        entries: {
+          for (final e in [
+            move('l1', EntryKind.lent, 500, 1),
+            move('r', EntryKind.received, 100, 2),
+            move('p', EntryKind.repaid, 50, 3),
+            move('l2', EntryKind.lent, 70, 4),
+          ])
+            e.id: e,
+        },
+      );
+      expect(book.unpaidLoans, {'l1': 400, 'l2': 70});
+      expect(
+        book.balances['a'],
+        520,
+        reason: 'a repayment you sent is not a loan',
+      );
+      book.entries.remove('r');
+      expect(book.unpaidLoans, {'l1': 500, 'l2': 70});
+    });
+  });
+
   test('cached balances and history follow every kind of change', () {
     final book = Ledger(
       people: {'a': person('a'), 'b': person('b')},

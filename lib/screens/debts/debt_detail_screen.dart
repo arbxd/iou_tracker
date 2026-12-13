@@ -110,10 +110,9 @@ class DebtDetailScreen extends StatelessWidget {
     final balance = book.balances[person.id]!;
     final today = DateUtils.dateOnly(DateTime.now());
     final overdue =
-        entry.kind == EntryKind.lent &&
         entry.dueDate != null &&
         entry.dueDate!.isBefore(today) &&
-        balance > 0;
+        book.unpaidLoans.containsKey(entry.id);
     final splitShares = entry.splitGroupId == null
         ? const <LedgerEntry>[]
         : (book.entries.values

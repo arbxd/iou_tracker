@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iou_tracker/services/app_lock.dart';
 import 'package:iou_tracker/widgets/app_lock_gate.dart';
@@ -73,6 +74,31 @@ void main() {
         expect(prefs.getBool('app_lock'), isTrue);
       },
     );
+  });
+
+  test('the recent-apps preview is blank while the lock is on', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final calls = <Object?>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = MethodChannel('iou_tracker/privacy');
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'setRecentsPreview') calls.add(call.arguments);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    Future<void> settle() => Future<void>.delayed(Duration.zero);
+    await AppLock.enable();
+    await settle();
+    expect(calls, [false]);
+    SharedPreferences.setMockInitialValues({'app_lock': true});
+    await load();
+    await settle();
+    expect(calls, [false, false], reason: 'applied again at start-up');
+    await AppLock.disable();
+    await settle();
+    expect(calls, [false, false, true]);
   });
 
   test('locks at start-up only when it is on', () async {

@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Due-date reminders and the overdue list now count each loan separately:
+  repayments pay off the oldest loans first, a reminder shows what is still
+  unpaid of that loan, and a loan that has been paid off is no longer
+  reminded about or shown as overdue.
+- CSV statement file names keep names written in any script (आशा stays
+  आशा).
+
+### Privacy
+- Android 13 and later: while app lock is on, the app's preview in the app
+  switcher is left blank.
+- The privacy policy says that Google Drive backups are not encrypted by the
+  app itself, and how to make a password-protected copy instead.
+
 ## 1.0.8 (13 December 2026)
 
 ### New

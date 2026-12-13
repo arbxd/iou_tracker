@@ -10,10 +10,17 @@ class Statement {
 
   static String fileName(DateTime now, {Person? person}) {
     final date = DateFormat('yyyy-MM-dd').format(now);
-    final who = person == null
-        ? ''
-        : '-${person.name.trim().replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-')}';
+    final who = person == null ? '' : '-${_safeName(person.name)}';
     return 'IOU-Statement$who-$date.csv';
+  }
+
+  /// Letters (in any script) and digits, joined by single dashes, so the
+  /// name is safe in a file name on every platform: "आशा" stays "आशा".
+  static String _safeName(String name) {
+    final words = name
+        .split(RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true))
+        .where((w) => w.isNotEmpty);
+    return words.isEmpty ? 'person' : words.join('-');
   }
 
   /// A CSV statement, oldest first, with each person's running balance.
@@ -87,11 +94,12 @@ class Statement {
           'pending from you (as of ${DateFormat('d MMM yyyy').format(now)}).',
     ];
     final today = DateTime(now.year, now.month, now.day);
+    final unpaid = book.unpaidLoans;
     final overdue = book
         .history(personId)
         .where(
           (e) =>
-              e.kind == EntryKind.lent &&
+              unpaid.containsKey(e.id) &&
               e.dueDate != null &&
               e.dueDate!.isBefore(today),
         )

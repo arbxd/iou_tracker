@@ -115,11 +115,13 @@ class Ledger {
   List<LedgerEntry>? _history;
   Map<String, List<LedgerEntry>>? _byPerson;
   Map<String, int>? _balances;
+  Map<String, int>? _unpaid;
 
   void _changed() {
     _history = null;
     _byPerson = null;
     _balances = null;
+    _unpaid = null;
   }
 
   Ledger copy() => Ledger(people: people, entries: entries);
@@ -154,6 +156,45 @@ class Ledger {
       totals[entry.personId] = totals[entry.personId]! + entry.signedPaise;
     }
     return UnmodifiableMapView(totals);
+  }();
+
+  /// What is still unpaid of each loan you made, by transaction ID; loans
+  /// paid off in full are left out. Read-only.
+  ///
+  /// Payments settle the oldest debt first, in either direction: a
+  /// repayment received pays off the earliest open loans, and money you
+  /// borrow from someone first cancels out what they owe you. Together they
+  /// never exceed the person's balance (an overpaid repayment can make up
+  /// the rest, but it is not a loan).
+  Map<String, int> get unpaidLoans => _unpaid ??= () {
+    final unpaid = <String, int>{};
+    for (final personId in people.keys) {
+      // Open amounts, oldest first: positive while they owe you, negative
+      // while you owe them. Only loans you made carry an ID.
+      final open = ListQueue<(String?, int)>();
+      for (final e in history(personId).reversed) {
+        var amount = e.signedPaise;
+        while (amount != 0 &&
+            open.isNotEmpty &&
+            open.first.$2.sign != amount.sign) {
+          final (id, rest) = open.removeFirst();
+          final left = rest + amount;
+          if (left.sign == rest.sign && left != 0) {
+            open.addFirst((id, left));
+            amount = 0;
+          } else {
+            amount = left;
+          }
+        }
+        if (amount != 0) {
+          open.addLast((e.kind == EntryKind.lent ? e.id : null, amount));
+        }
+      }
+      for (final (id, rest) in open) {
+        if (id != null && rest > 0) unpaid[id] = rest;
+      }
+    }
+    return UnmodifiableMapView(unpaid);
   }();
 
   /// The balances of everyone affected if [next] were saved in place of

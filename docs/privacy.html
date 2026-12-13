@@ -37,7 +37,8 @@ access it).</p>
 <ul>
   <li><em>App lock</em> asks for your fingerprint, face or phone screen lock to
   open the app. The check is done by Android; the app never sees your
-  fingerprint, face or PIN.</li>
+  fingerprint, face or PIN. While it is on, the app's preview in the app
+  switcher is left blank (Android 13 and later).</li>
   <li><em>Hide in recent apps</em> blanks the app in the app switcher and blocks
   screenshots.</li>
 </ul>
@@ -53,7 +54,10 @@ account, the app requests:</p>
   <li><strong>Its own app folder in your Google Drive</strong>
   (<code>drive.appdata</code>): a hidden folder that only IOU Tracker can see.
   The app stores copies of your ledger there so you can restore it on another
-  device. It cannot see or change any other files in your Drive.</li>
+  device. It cannot see or change any other files in your Drive. These copies
+  are protected by your Google account, like your other Drive files, but the
+  app does not encrypt them itself. For a copy that only your password can
+  open, export a backup file with a password instead.</li>
 </ul>
 <p>This data travels directly between your device and Google. It is not sent to
 the developer or to any other party. You can disconnect Google at any time in
