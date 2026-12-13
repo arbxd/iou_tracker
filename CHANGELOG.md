@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.9 (13 December 2026)
 
 ### Fixed
 - Due-date reminders and the overdue list now count each loan separately:
