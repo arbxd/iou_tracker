@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.8 (13 December 2026)
 
 ### New
 - Redesigned app: a clearer dashboard with quick actions and overdue loans,
@@ -19,6 +19,11 @@
 - Android: optional "Hide in recent apps".
 - Layouts for tablets and desktop (side navigation from 720 px wide) and for
   large system text.
+
+### Fixed
+- Quick-action labels no longer break mid-word with large system text.
+- The Google Drive screen explains that backups are automatic, and asks
+  for a tap only when Google needs access confirmed again.
 
 ### Privacy
 - Android: the ledger is now encrypted on the phone (ChaCha20-Poly1305, key
