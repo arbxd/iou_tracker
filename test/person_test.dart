@@ -29,5 +29,7 @@ void main() {
     expect(named('  jane   van doe ').initials, 'JV');
     expect(named('alex').initials, 'AL');
     expect(named('a').initials, 'A');
+    expect(named('').initials, '?');
+    expect(named('   ').initials, '?');
   });
 }

@@ -52,6 +52,7 @@ class Person {
   }
 
   String get initials {
+    if (name.trim().isEmpty) return '?';
     final parts = name.trim().split(RegExp(r'\s+'));
     if (parts.length >= 2) {
       return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
