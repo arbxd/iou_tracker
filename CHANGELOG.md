@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Security
+- Web: the ledger is now encrypted with a passphrase you choose. You are asked
+  to set it on the next visit, and your existing ledger is moved across. The
+  passphrase cannot be recovered, so keep a backup.
+- Web: the app locks after five minutes without activity (Settings → Privacy)
+  and has a strict Content-Security-Policy.
+- macOS, Linux and Windows: the ledger is now encrypted, with the key in the
+  system's secret store.
+- The connected Google account is kept in secure storage, out of Android's
+  device backups.
+- Android: app lock asks again after 10 seconds away instead of 30.
+
+### Fixed
+- Failed Google Drive backups are retried automatically, less and less often.
+- Two copies of the app starting together can no longer both move the ledger.
+- Equal splits no longer give the leftover paise to the same people each time.
+- Backup files whose dates have no time can be imported.
+- Cleaning up old Drive backups is faster.
+- New names can have up to 100 characters and new notes up to 500.
+
 ## 1.0.9 (13 December 2026)
 
 ### Fixed

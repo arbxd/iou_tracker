@@ -40,7 +40,8 @@ See who owes what at a glance. Your ledger lives on your device, with optional p
 - **Split expenses to the paisa.** Divide a bill equally or assign custom shares. Amounts use Indian rupee formatting, such as ₹1,25,000.50.
 - **Find and correct transactions.** Search by name, note, or amount, then filter by type, person, or date. Undo a transaction or contact deletion and export CSV statements.
 - **Keep your ledger on your device.** Start offline without an account. Export a backup file with optional password protection, import a *Who Owes Me* file, or enable versioned Google Drive backups on Android and web.
-- **Use Android privacy and reminder controls.** The local ledger is encrypted. Optional app lock, recents privacy, and due-date notifications are available in Settings. You can also edit and copy a payment reminder to send yourself.
+- **Keep it private.** The local ledger is encrypted on every supported platform: with a key in the system's secret store on Android and desktop, and with a passphrase you choose on the web, which also locks the app after five idle minutes.
+- **Use Android privacy and reminder controls.** Optional app lock, recents privacy, and due-date notifications are available in Settings. You can also edit and copy a payment reminder to send yourself.
 
 ## Download
 
@@ -62,7 +63,7 @@ Open the APK on your phone, allow **Install unknown apps** when Android asks, th
 | Layer | Choice |
 |---|---|
 | **Frontend** | Flutter (Dart) |
-| **Storage** | Local Sembast database, encrypted on Android with a Keystore-held key (IndexedDB on web); optional backups in Google Drive `appDataFolder` |
+| **Storage** | Local Sembast database, encrypted with a key held in Keystore (Android), Keychain, libsecret or Credential Manager (desktop), or derived from a passphrase (IndexedDB on web); optional backups in Google Drive `appDataFolder` |
 | **State** | A shared `LedgerController` notifies the dashboard, list and editor screens of changes |
 | **Navigation** | Plain `Navigator` push/pop |
 | **Charts & fonts** | Custom balance chart · bundled Inter variable font (SIL Open Font License) |
@@ -98,6 +99,8 @@ flutter build apk --release --dart-define-from-file=oauth.local.json
 Use the same file with `flutter build web --release`. In CI you can pass `--dart-define=GOOGLE_WEB_CLIENT_ID=...` instead. For a device-only build, omit the define.
 
 > [!TIP]
+> Building for Linux desktop needs `libsecret-1-dev`.
+>
 > Building for Windows desktop needs **Developer Mode** turned on
 > (`start ms-settings:developers`), because Flutter plugins use symlinks.
 
@@ -160,7 +163,9 @@ lib/
 │   ├── ledger_controller.dart        # Shared ledger: edits, undo, backups
 │   ├── ledger_store.dart · local_ledger_store.dart   # On-device storage (Sembast / IndexedDB)
 │   ├── local_db_io.dart · local_db_web.dart          # Opens the database for each platform
-│   ├── ledger_encryption.dart · encrypted_database.dart   # Encrypted ledger on Android and the safe move to it
+│   ├── ledger_encryption.dart · encrypted_database.dart   # Encrypted ledger on Android and desktop, and the safe move to it
+│   ├── ledger_codec.dart · ledger_vault.dart   # Record encryption and the web passphrase
+│   ├── secure_storage.dart · device_owner.dart · google_account_store.dart   # What is kept in the secret store
 │   ├── ledger_file.dart              # Backup files (Who Owes Me structure)
 │   ├── backup_crypto.dart            # Optional password protection for backup files
 │   ├── drive_backup.dart             # Private, versioned Google Drive backups

@@ -12,7 +12,7 @@
 <main>
 <p><a href="./">← IOU Tracker</a></p>
 <h1>Privacy Policy</h1>
-<p class="muted">Effective 13 December 2026</p>
+<p class="muted">Effective 16 December 2026</p>
 
 <p>IOU Tracker is an app for recording money you lend, borrow and split with
 other people. This policy explains what data the app handles and where it goes.
@@ -29,10 +29,15 @@ them.</p>
 256-bit key held in Android's hardware-backed Keystore). That key never leaves the
 phone, so the ledger is left out of Android's own device backup and
 phone-to-phone transfer, where it could not be read anyway. To move to a new
-phone, use the app's Google Drive backup or a backup file. The app's settings,
-such as the theme and the email of a connected Google account, can still be
-included in your phone's own backup (encrypted by Google; the developer cannot
-access it).</p>
+phone, use the app's Google Drive backup or a backup file. The account ID and
+email of a connected Google account are kept encrypted and left out in the same
+way. The app's settings, such as the theme, can still be included in your phone's
+own backup (encrypted by Google; the developer cannot access it).</p>
+<p>On the web the ledger is encrypted in your browser with a key derived from a
+passphrase you choose. The passphrase is not stored anywhere and cannot be
+recovered: without it, only a backup can bring your data back. The app asks for it
+each time you open it and, unless you turn this off in
+<em>Settings → Privacy</em>, after five minutes without activity.</p>
 <p>Optional Android settings under <em>Settings → Privacy</em>:</p>
 <ul>
   <li><em>App lock</em> asks for your fingerprint, face or phone screen lock to
@@ -95,9 +100,10 @@ on the lock screen.</p>
 <h2>Web version</h2>
 <p>The Android app includes everything it needs and goes online only for Google
 Drive backup, if you turn it on. The web version, like other Flutter web apps,
-loads its graphics engine and, for characters its own font lacks, extra fonts
-from Google's servers (gstatic.com). Like any web request, this tells Google your
-IP address. No ledger data is included.</p>
+loads extra fonts for characters its own font lacks from Google's servers
+(gstatic.com), and Google's sign-in script (accounts.google.com) where Google
+backup is available. Like any web request, this tells Google your IP address. No
+ledger data is included.</p>
 
 <h2>What the app does not do</h2>
 <ul>
