@@ -98,6 +98,13 @@ class DriveBackup {
 
   void close() => _client.close();
 
+  /// [Uri.https] would escape the encoded ID a second time, so the address is
+  /// parsed from text instead.
+  static Uri _fileUri(String fileId, {String query = ''}) => Uri.parse(
+    'https://www.googleapis.com/drive/v3/files/'
+    '${Uri.encodeComponent(fileId)}$query',
+  );
+
   Future<Map<String, dynamic>> _response(http.Response response) async {
     if (response.statusCode == 401) {
       final bearer =
@@ -205,13 +212,9 @@ class DriveBackup {
           candidates.first.version != r.version) {
         throw StateError('Drive history changed. Review cleanup again.');
       }
-      final uri = Uri.https(
-        'www.googleapis.com',
-        '/drive/v3/files/${r.fileId}',
-      );
       await _response(
         await _client
-            .delete(uri, headers: await _authorized())
+            .delete(_fileUri(r.fileId), headers: await _authorized())
             .timeout(_timeout),
       );
     }
@@ -259,11 +262,7 @@ class DriveBackup {
   /// Backups belong to the Google account [owner]; their contents are
   /// restored into the device ledger owned by [ledgerOwner].
   Future<Ledger> download(DriveRevision revision, String ledgerOwner) async {
-    final uri = Uri.https(
-      'www.googleapis.com',
-      '/drive/v3/files/${revision.fileId}',
-      {'alt': 'media'},
-    );
+    final uri = _fileUri(revision.fileId, query: '?alt=media');
     final data = await _response(
       await _client.get(uri, headers: await _authorized()).timeout(_timeout),
     );

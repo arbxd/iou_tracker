@@ -371,4 +371,24 @@ void main() {
     expect(DriveRevision.heads(kept).single.version, 'v49');
     expect(DriveRevision.cleanupCandidates(kept, now), isEmpty);
   });
+
+  test('a file ID cannot change which address is called', () async {
+    final called = <Uri>[];
+    final drive = DriveBackup(
+      '123',
+      email,
+      (_) async => {'Authorization': 'Bearer test'},
+      client: MockClient((request) async {
+        called.add(request.url);
+        return request.url.path == '/drive/v3/about'
+            ? driveApi(request)
+            : http.Response('', 404);
+      }),
+    );
+    const id = '../about?alt=x#y z';
+    final revision = DriveRevision(id, 'v', {}, DateTime(2026), 0, 0);
+    await expectLater(drive.download(revision, 'device'), throwsStateError);
+    expect(called.last.pathSegments, ['drive', 'v3', 'files', id]);
+    expect(called.last.queryParameters, {'alt': 'media'});
+  });
 }
