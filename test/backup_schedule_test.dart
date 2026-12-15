@@ -83,4 +83,44 @@ void main() {
     expect(listings + uploads, 0);
     expect(ledger.backupMessage, isNull);
   });
+
+  testWidgets('failed backups are retried less and less often', (tester) async {
+    failWith = 503;
+    final ledger = await start(tester);
+    // The wait doubles from 3 seconds and stays at 96.
+    for (final (i, wait) in [3, 6, 12, 24, 48, 96, 96].indexed) {
+      await tester.pump(Duration(seconds: wait - 1));
+      expect(listings, i, reason: 'not before $wait s');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(listings, i + 1);
+      expect(ledger.backupMessage, contains('503'));
+    }
+
+    failWith = null;
+    await tester.pump(const Duration(seconds: 96));
+    await tester.pump();
+    expect(uploads, 1);
+    expect(ledger.backupMessage, isNull);
+
+    // A success resets the wait, and nothing is left to retry.
+    listings = 0;
+    await tester.pump(const Duration(minutes: 10));
+    expect(listings, 0);
+    await ledger.addPerson(name: 'Bo', avatarColorIndex: 0);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(listings, 1);
+  });
+
+  testWidgets('backups that need the owner are not retried', (tester) async {
+    failWith = 401;
+    final ledger = await start(tester);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+    expect(ledger.backupNeedsTap, isTrue);
+    expect(listings, 1);
+    await tester.pump(const Duration(minutes: 10));
+    expect(listings, 1);
+  });
 }

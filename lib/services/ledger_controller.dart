@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -61,6 +62,12 @@ class LedgerController extends ChangeNotifier {
   }
 
   Timer? _backupTimer;
+
+  /// Backups that failed in a row. Each one doubles the wait before the next
+  /// automatic attempt, up to 32 times the usual three seconds.
+  int _backupFailures = 0;
+  Duration get _backupDelay =>
+      const Duration(seconds: 3) * (1 << min(_backupFailures, 5));
   bool _closed = false;
   String get owner => store.owner;
   Ledger get book => snapshot!.book;
@@ -130,6 +137,7 @@ class LedgerController extends ChangeNotifier {
         _drive = null;
         backupMessage = null;
         backupNeedsTap = false;
+        _backupFailures = 0;
         if (newAccount) {
           lastBackupAt = null;
           unawaited(_rememberBackupTime(null));
@@ -148,15 +156,19 @@ class LedgerController extends ChangeNotifier {
   void _scheduleBackup() {
     if (_drive == null || _closed || backupNeedsTap) return;
     _backupTimer?.cancel();
-    _backupTimer = Timer(const Duration(seconds: 3), () async {
+    _backupTimer = Timer(_backupDelay, () async {
       // Read now, not when the timer was set: the owner may have signed out
       // or switched accounts since.
       final drive = _drive;
-      if (drive == null || _closed) return;
+      if (drive == null || _closed || !hasUnbackedChanges) return;
       try {
         await backUp(expectedDrive: drive);
+      } on DriveNeedsTap {
+        // Waits for the owner, as does a conflict. backUp has reported both.
+      } on DriveConflict {
+        // See above.
       } catch (_) {
-        // Manual and automatic failures are reported by backUp.
+        _scheduleBackup();
       }
     });
   }
@@ -264,11 +276,13 @@ class LedgerController extends ChangeNotifier {
         );
         backupMessage = null;
         backupNeedsTap = false;
+        _backupFailures = 0;
         lastBackupAt = DateTime.now();
         unawaited(_rememberBackupTime(lastBackupAt));
         _notify();
       });
     } catch (e) {
+      _backupFailures++;
       backupMessage = e.toString();
       backupNeedsTap = e is DriveNeedsTap;
       _notify();
