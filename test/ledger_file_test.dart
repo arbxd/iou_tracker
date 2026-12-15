@@ -303,4 +303,29 @@ void main() {
       expect(local.toJson(), before);
     },
   );
+
+  test('a date without a time matches any time on that day', () {
+    ImportEvent parse(String iouDate, DateTime time) => LedgerFile.parse(
+      _whoOwesMe({
+        'Asha': [
+          {..._e(100, time.millisecondsSinceEpoch), 'iou_date': iouDate},
+        ],
+      }),
+    ).people.single.events.single;
+
+    final evening = DateTime.utc(2026, 3, 1, 18, 45);
+    expect(parse('2026-03-01T00:00:00.000Z', evening).date.toUtc(), evening);
+    final local = DateTime(2026, 3, 1, 23, 15);
+    expect(parse('2026-03-01', local).date, local);
+    // An exact date keeps its microseconds.
+    final exact = DateTime.utc(2026, 3, 1, 18, 45, 0, 0, 7);
+    expect(parse(exact.toIso8601String(), evening).date.toUtc(), exact);
+
+    for (final other in ['2026-02-26', '2026-03-04T18:45:00.000Z']) {
+      expect(
+        () => parse(other, evening),
+        throwsA(isA<ImportFormatException>()),
+      );
+    }
+  });
 }

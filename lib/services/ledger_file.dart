@@ -105,6 +105,14 @@ class LedgerFile {
         : instant.toLocal();
   }
 
+  /// Whether two moments are on the same day, in UTC or on this device: a date
+  /// without a time may have been written as midnight in either.
+  static bool _sameDay(DateTime a, DateTime b) {
+    bool same(DateTime a, DateTime b) =>
+        a.year == b.year && a.month == b.month && a.day == b.day;
+    return same(a.toUtc(), b.toUtc()) || same(a.toLocal(), b.toLocal());
+  }
+
   static DateTime? _optionalDate(Object? raw) =>
       raw == null ? null : DateTime.parse(raw as String);
 
@@ -172,11 +180,14 @@ class LedgerFile {
           );
         }
         final time = e['time'] as int;
-        final date =
-            _optionalDate(e['iou_date'])?.toLocal() ??
-            DateTime.fromMillisecondsSinceEpoch(time);
+        final moment = DateTime.fromMillisecondsSinceEpoch(time);
+        var date = _optionalDate(e['iou_date'])?.toLocal() ?? moment;
         if (date.millisecondsSinceEpoch != time) {
-          throw const ImportFormatException('Invalid transaction timestamp.');
+          if (!_sameDay(date, moment)) {
+            throw const ImportFormatException('Invalid transaction timestamp.');
+          }
+          // The date only names the day; the time says when on that day.
+          date = moment;
         }
         final key = '${name.trim()}:$time:$signed';
         final n = seen.update(key, (v) => v + 1, ifAbsent: () => 0);
