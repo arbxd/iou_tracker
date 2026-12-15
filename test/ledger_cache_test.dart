@@ -141,6 +141,10 @@ void main() {
     expect(next.balances['a'], 150);
     expect(book.balances['a'], 100);
     expect(book.history(), hasLength(1));
+    expect(next.people['a'], isNot(same(book.people['a'])));
+    expect(next.entries['1'], isNot(same(book.entries['1'])));
+    next.entries.remove('2');
+    expect(next.toJson(), book.toJson());
   });
 
   test('derived data is read-only', () {

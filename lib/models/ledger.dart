@@ -38,6 +38,17 @@ class LedgerEntry {
   final String? splitGroupId;
   int get signedPaise => kind.sign * amountPaise;
 
+  LedgerEntry copy() => LedgerEntry(
+    id: id,
+    personId: personId,
+    kind: kind,
+    amountPaise: amountPaise,
+    date: date,
+    note: note,
+    dueDate: dueDate,
+    splitGroupId: splitGroupId,
+  );
+
   Map<String, dynamic> toJson() => {
     'id': id,
     'person_id': personId,
@@ -124,7 +135,11 @@ class Ledger {
     _unpaid = null;
   }
 
-  Ledger copy() => Ledger(people: people, entries: entries);
+  /// A ledger that shares nothing with this one.
+  Ledger copy() => Ledger(
+    people: {for (final e in people.entries) e.key: e.value.copyWith()},
+    entries: {for (final e in entries.entries) e.key: e.value.copy()},
+  );
 
   static int _newestFirst(LedgerEntry a, LedgerEntry b) {
     final order = b.date.compareTo(a.date);
