@@ -13,9 +13,11 @@ LedgerVault? get ledgerVault => null;
 
 Future<Database> openLedgerDatabase() async {
   final directory = await getApplicationSupportDirectory();
-  // Android keeps the key in its hardware-backed Keystore. Desktop builds
-  // are development targets and stay unencrypted.
-  if (Platform.isAndroid) {
+  // The key lives in the platform's secret store (see secure_storage.dart).
+  if (Platform.isAndroid ||
+      Platform.isMacOS ||
+      Platform.isLinux ||
+      Platform.isWindows) {
     return openEncryptedLedger(directory.path, SecureLedgerKeyStore());
   }
   return databaseFactoryIo.openDatabase(
