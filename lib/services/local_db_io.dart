@@ -6,6 +6,10 @@ import 'package:sembast/sembast_io.dart';
 
 import 'encrypted_database.dart';
 import 'ledger_encryption.dart';
+import 'ledger_vault.dart';
+
+/// Only the web needs a passphrase.
+LedgerVault? get ledgerVault => null;
 
 Future<Database> openLedgerDatabase() async {
   final directory = await getApplicationSupportDirectory();

@@ -106,6 +106,12 @@ void main() async {
     'light' => ThemeMode.light,
     _ => ThemeController.mode.value,
   };
+  // The web ledger is encrypted; the demo data needs no real passphrase.
+  const passphrase = 'screenshots';
+  final vault = ledgerVault;
+  if (vault != null) {
+    await (vault.isSetUp ? vault.unlock(passphrase) : vault.create(passphrase));
+  }
   final empty = Uri.base.queryParameters['empty'] == '1';
   final today = DateTime.now();
   final store = LocalLedgerStore(Accounts.deviceOwner);

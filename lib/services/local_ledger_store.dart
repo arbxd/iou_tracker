@@ -5,6 +5,10 @@ import '../models/ledger.dart';
 import 'ledger_store.dart';
 import 'local_db_io.dart' if (dart.library.js_interop) 'local_db_web.dart';
 
+export 'local_db_io.dart'
+    if (dart.library.js_interop) 'local_db_web.dart'
+    show ledgerVault;
+
 class LocalLedgerStore implements LedgerStore {
   LocalLedgerStore(this.owner, {Future<Database>? database})
     : _injected = database;

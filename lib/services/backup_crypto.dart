@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 
+import 'ledger_codec.dart';
+
 class WrongPassword implements Exception {
   const WrongPassword();
   @override
@@ -93,14 +95,5 @@ class BackupCrypto {
     String password,
     List<int> salt,
     int iterations,
-  ) => compute(_derive, (password, salt, iterations));
-
-  static Future<List<int>> _derive((String, List<int>, int) args) async {
-    final (password, salt, iterations) = args;
-    final key = await Pbkdf2.hmacSha256(
-      iterations: iterations,
-      bits: 256,
-    ).deriveKeyFromPassword(password: password, nonce: salt);
-    return key.extractBytes();
-  }
+  ) => compute(derivePasswordKey, (password, salt, iterations));
 }

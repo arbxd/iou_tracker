@@ -4,9 +4,11 @@ import 'config/theme.dart';
 import 'services/accounts.dart';
 import 'services/due_reminders.dart';
 import 'services/ledger_controller.dart';
+import 'services/local_ledger_store.dart';
 import 'services/theme_controller.dart';
 import 'screens/dashboard/home_shell.dart';
 import 'widgets/app_lock_gate.dart';
+import 'widgets/vault_gate.dart';
 
 class IOUTrackerApp extends StatelessWidget {
   const IOUTrackerApp({super.key});
@@ -24,7 +26,9 @@ class IOUTrackerApp extends StatelessWidget {
         themeMode: mode,
         builder: (context, child) =>
             _ReminderSync(child: AppLockGate(child: child!)),
-        home: const _LedgerHome(),
+        home: ledgerVault == null
+            ? const _LedgerHome()
+            : VaultGate(vault: ledgerVault!, child: const _LedgerHome()),
       ),
     ),
   );

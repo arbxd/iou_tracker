@@ -1,10 +1,8 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as path;
 import 'package:sembast/sembast_io.dart';
-import 'package:sembast/utils/sembast_import_export.dart';
 
 import 'ledger_encryption.dart';
 
@@ -95,28 +93,12 @@ Future<bool> _moveToEncrypted(
 ) async {
   try {
     if (File(temporary).existsSync()) await File(temporary).delete();
-    final source = await factory.openDatabase(plain);
-    final Map<String, Object?> original;
-    try {
-      original = await exportDatabase(source);
-    } finally {
-      await source.close();
-    }
-    final copy = await importDatabase(
-      original,
+    await copyLedgerEncrypted(
       factory,
-      temporary,
+      from: plain,
+      to: temporary,
       codec: codec,
     );
-    await copy.close();
-    final check = await factory.openDatabase(temporary, codec: codec);
-    try {
-      if (jsonEncode(await exportDatabase(check)) != jsonEncode(original)) {
-        throw StateError('Encrypted copy does not match');
-      }
-    } finally {
-      await check.close();
-    }
     await File(temporary).rename(encrypted);
     return true;
   } catch (_) {
