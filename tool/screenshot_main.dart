@@ -18,16 +18,17 @@ import 'package:iou_tracker/services/ledger_controller.dart';
 import 'package:iou_tracker/models/ledger.dart';
 import 'package:iou_tracker/models/person.dart';
 import 'package:iou_tracker/services/accounts.dart';
+import 'package:iou_tracker/services/device_owner.dart';
 import 'package:iou_tracker/services/ledger_store.dart';
 import 'package:iou_tracker/services/local_ledger_store.dart';
 import 'package:iou_tracker/services/theme_controller.dart';
 
-Ledger demoLedger(DateTime now) {
+Ledger demoLedger(DateTime now, String owner) {
   final people = <String, Person>{};
   void person(String id, String name, int colour, [String? phone]) =>
       people[id] = Person(
         id: id,
-        userId: Accounts.deviceOwner,
+        userId: owner,
         name: name,
         phone: phone,
         avatarColorIndex: colour,
@@ -114,7 +115,8 @@ void main() async {
   }
   final empty = Uri.base.queryParameters['empty'] == '1';
   final today = DateTime.now();
-  final store = LocalLedgerStore(Accounts.deviceOwner);
+  final owner = await loadDeviceOwner();
+  final store = LocalLedgerStore(owner, adopt: true);
   final current = await store.read();
   await store.save(
     current.version,
@@ -124,13 +126,14 @@ void main() async {
           ? Ledger()
           : demoLedger(
               DateTime(today.year, today.month, today.day - 1, 20, 30),
+              owner,
             ),
       'demo-${DateTime.now().millisecondsSinceEpoch}',
     ),
   );
   await accounts.start();
   final screen = Uri.base.queryParameters['screen'];
-  final book = demoLedger(DateTime.now());
+  final book = demoLedger(DateTime.now(), owner);
   final rahul = book.people['rahul']!;
   Widget home() => switch (screen) {
     'people' => const HomeShell(initialIndex: 1),

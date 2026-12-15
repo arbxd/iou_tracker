@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:http/http.dart' as http;
 
+import 'device_owner.dart';
 import 'drive_backup.dart';
 import 'google_account_store.dart';
 import 'ledger_controller.dart';
@@ -24,7 +25,6 @@ class GoogleUser {
 /// keeps the device data.
 class Accounts extends ChangeNotifier {
   static const webClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
-  static const deviceOwner = 'device';
   static bool get supportsGoogle =>
       webClientId.isNotEmpty &&
       (kIsWeb || defaultTargetPlatform == TargetPlatform.android);
@@ -39,7 +39,9 @@ class Accounts extends ChangeNotifier {
   Future<void>? _sdkReady;
 
   Future<void> start() async {
-    ledger = LedgerController(LocalLedgerStore(deviceOwner));
+    ledger = LedgerController(
+      LocalLedgerStore(await loadDeviceOwner(), adopt: true),
+    );
     unawaited(ledger.refresh());
     if (!supportsGoogle) return;
     _initializeGoogle().ignore();

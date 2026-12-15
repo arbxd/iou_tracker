@@ -31,7 +31,8 @@ class LedgerController extends ChangeNotifier {
 
   /// When the last backup to the connected account succeeded, if known.
   DateTime? lastBackupAt;
-  String get _lastBackupKey => 'last_backup_at_${store.owner}';
+  // Keeps the name it had before devices had their own ID.
+  static const _lastBackupKey = 'last_backup_at_device';
 
   /// Best effort: a missing time only hides the line in Settings.
   Future<void> _rememberBackupTime(DateTime? at) async {
