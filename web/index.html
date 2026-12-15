@@ -18,6 +18,23 @@
 
   <meta name="theme-color" content="#6C5CE7">
   <meta charset="UTF-8">
+  <!--
+    Only the app's own code may run. What is allowed beyond 'self':
+    * 'wasm-unsafe-eval': Flutter's graphics engine is WebAssembly. It does
+      not allow JavaScript eval.
+    * the sha256 value: the one-line script `flutter run` adds to start a debug
+      build (window.$dartRunMain();). It does nothing in a release build.
+    * accounts.google.com/gsi, openidconnect and www.googleapis.com: optional
+      Google sign-in and Drive backup.
+    * fonts.gstatic.com: letters the bundled font lacks, such as Hindi names.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self' 'wasm-unsafe-eval' 'sha256-MndvH2xoJITJx1vAmJTo0n71uGBofeMZfQTpl28Jz7s=' https://accounts.google.com/gsi/client;
+    style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style;
+    connect-src 'self' https://www.googleapis.com https://accounts.google.com https://openidconnect.googleapis.com https://fonts.gstatic.com;
+    img-src 'self' data:;
+    frame-src 'none'">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Track personal debts, repayments and shared expenses offline.">
 
