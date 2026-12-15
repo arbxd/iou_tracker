@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'services/app_lock.dart';
 import 'services/due_reminders.dart';
+import 'services/local_ledger_store.dart';
 import 'services/privacy_controller.dart';
 import 'services/theme_controller.dart';
 import 'app.dart';
@@ -18,6 +19,7 @@ void main() async {
   });
   await ThemeController.load();
   await PrivacyController.load();
+  AppLock.vault = ledgerVault;
   await AppLock.load();
   await DueReminders.load();
 

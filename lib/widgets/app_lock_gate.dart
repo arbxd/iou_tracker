@@ -1,10 +1,13 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/app_lock.dart';
 
 /// Covers the whole app with a lock screen while [AppLock.locked], and asks
-/// for the phone's check once each time it locks. Put it in
-/// `MaterialApp.builder` so it sits above every route.
+/// for the phone's check once each time it locks, or for the passphrase on the
+/// web. Put it in `MaterialApp.builder` so it sits above every route.
 class AppLockGate extends StatefulWidget {
   const AppLockGate({super.key, required this.child});
   final Widget child;
@@ -16,10 +19,18 @@ class AppLockGate extends StatefulWidget {
 class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   String? _message;
   bool _busy = false;
+  Timer? _idleCheck;
 
   @override
   void initState() {
     super.initState();
+    if (AppLock.usesPassphrase) {
+      HardwareKeyboard.instance.addHandler(_keyPressed);
+      _idleCheck = Timer.periodic(
+        const Duration(seconds: 15),
+        (_) => AppLock.lockIfIdle(),
+      );
+    }
     WidgetsBinding.instance.addObserver(this);
     AppLock.locked.addListener(_lockChanged);
     if (AppLock.locked.value) _promptSoon();
@@ -27,6 +38,8 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _idleCheck?.cancel();
+    HardwareKeyboard.instance.removeHandler(_keyPressed);
     AppLock.locked.removeListener(_lockChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -42,6 +55,15 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     }
   }
 
+  bool _keyPressed(KeyEvent _) {
+    _active();
+    return false; // Only noticed, never consumed.
+  }
+
+  void _active([PointerEvent? _]) {
+    if (!AppLock.locked.value) AppLock.active();
+  }
+
   void _lockChanged() {
     if (!mounted) return;
     setState(() => _message = null);
@@ -54,6 +76,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
 
   Future<void> _unlock() async {
     if (_busy || !mounted || !AppLock.locked.value) return;
+    if (AppLock.usesPassphrase) return; // Waits for it to be typed.
     setState(() => _busy = true);
     final result = await AppLock.unlock();
     if (!mounted) return;
@@ -75,21 +98,51 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _unlockWith(String passphrase) async {
+    if (_busy || passphrase.isEmpty) return;
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    final result = await AppLock.unlockWith(passphrase);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (result != UnlockResult.unlocked) {
+        _message = 'That passphrase is not right. Try again.';
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
     valueListenable: AppLock.locked,
     builder: (context, locked, child) => Stack(
       children: [
-        // Hidden from screen readers and touch while locked.
+        // Hidden from screen readers, touch and the keyboard while locked.
         ExcludeSemantics(
           excluding: locked,
-          child: AbsorbPointer(absorbing: locked, child: child),
+          child: ExcludeFocus(
+            excluding: locked,
+            child: AbsorbPointer(absorbing: locked, child: child),
+          ),
         ),
         if (locked)
-          _LockScreen(busy: _busy, message: _message, onUnlock: _unlock),
+          _LockScreen(
+            busy: _busy,
+            message: _message,
+            onUnlock: _unlock,
+            onPassphrase: AppLock.usesPassphrase ? _unlockWith : null,
+          ),
       ],
     ),
-    child: widget.child,
+    child: Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _active,
+      onPointerHover: _active,
+      onPointerSignal: _active,
+      child: widget.child,
+    ),
   );
 }
 
@@ -98,44 +151,57 @@ class _LockScreen extends StatelessWidget {
     required this.busy,
     required this.message,
     required this.onUnlock,
+    this.onPassphrase,
   });
   final bool busy;
   final String? message;
   final VoidCallback onUnlock;
 
+  /// Set when the passphrase unlocks the app instead of the phone's check.
+  final ValueChanged<String>? onPassphrase;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // Above the navigator, so a text field here needs its own overlay.
     return Positioned.fill(
-      child: Material(
-        color: scheme.surface,
-        child: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.lock_outline, size: 48, color: scheme.primary),
-                  const SizedBox(height: 16),
-                  Text(
-                    'IOU Tracker is locked',
-                    style: Theme.of(context).textTheme.titleLarge,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    message ?? 'Use your fingerprint, face or phone screen lock to open it.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: scheme.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton.icon(
-                    onPressed: busy ? null : onUnlock,
-                    icon: const Icon(Icons.fingerprint),
-                    label: const Text('Unlock'),
-                  ),
-                ],
+      child: Overlay.wrap(
+        child: Material(
+          color: scheme.surface,
+          child: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.lock_outline, size: 48, color: scheme.primary),
+                    const SizedBox(height: 16),
+                    Text(
+                      'IOU Tracker is locked',
+                      style: Theme.of(context).textTheme.titleLarge,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      message ??
+                          (onPassphrase == null
+                              ? 'Use your fingerprint, face or phone screen lock to open it.'
+                              : 'Enter your passphrase to continue.'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: scheme.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 24),
+                    if (onPassphrase != null)
+                      _PassphraseField(busy: busy, onSubmit: onPassphrase!)
+                    else
+                      FilledButton.icon(
+                        onPressed: busy ? null : onUnlock,
+                        icon: const Icon(Icons.fingerprint),
+                        label: const Text('Unlock'),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -143,4 +209,48 @@ class _LockScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PassphraseField extends StatefulWidget {
+  const _PassphraseField({required this.busy, required this.onSubmit});
+  final bool busy;
+  final ValueChanged<String> onSubmit;
+
+  @override
+  State<_PassphraseField> createState() => _PassphraseFieldState();
+}
+
+class _PassphraseFieldState extends State<_PassphraseField> {
+  final _passphrase = TextEditingController();
+
+  @override
+  void dispose() {
+    _passphrase.dispose();
+    super.dispose();
+  }
+
+  void _submit() => widget.onSubmit(_passphrase.text);
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 400),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _passphrase,
+          obscureText: true,
+          autofocus: true,
+          onSubmitted: (_) => _submit(),
+          decoration: const InputDecoration(labelText: 'Passphrase'),
+        ),
+        const SizedBox(height: 20),
+        FilledButton(
+          onPressed: widget.busy ? null : _submit,
+          child: Text(widget.busy ? 'Checking…' : 'Unlock'),
+        ),
+      ],
+    ),
+  );
 }

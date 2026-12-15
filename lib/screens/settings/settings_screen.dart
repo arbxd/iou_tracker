@@ -273,7 +273,7 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
           ),
-          if (PrivacyController.supported) ...[
+          if (AppLock.supported) ...[
             const SectionHeader('Privacy'),
             TileGroup(
               children: [
@@ -282,9 +282,13 @@ class SettingsScreen extends StatelessWidget {
                   builder: (context, on, _) => SwitchListTile(
                     secondary: Icon(Icons.lock_outline, color: scheme.primary),
                     title: const Text('App lock'),
-                    subtitle: const Text(
-                      'Ask for your fingerprint, face or phone screen lock '
-                      'to open the app',
+                    subtitle: Text(
+                      AppLock.usesPassphrase
+                          ? 'Ask for your passphrase again after '
+                                '${AppLock.sessionTimeout.inMinutes} minutes '
+                                'without activity'
+                          : 'Ask for your fingerprint, face or phone screen '
+                                'lock to open the app',
                     ),
                     value: on,
                     onChanged: (value) async {
@@ -301,32 +305,35 @@ class SettingsScreen extends StatelessWidget {
                     },
                   ),
                 ),
-                ValueListenableBuilder<bool>(
-                  valueListenable: PrivacyController.hideInRecents,
-                  builder: (context, hide, _) => SwitchListTile(
-                    secondary: Icon(
-                      Icons.visibility_off_outlined,
-                      color: scheme.primary,
-                    ),
-                    title: const Text('Hide in recent apps'),
-                    subtitle: const Text(
-                      'Blank the app in the app switcher. Also blocks '
-                      'screenshots',
-                    ),
-                    value: hide,
-                    onChanged: (value) async {
-                      try {
-                        await PrivacyController.set(value);
-                      } catch (e) {
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Could not change it: $e')),
-                          );
+                if (PrivacyController.supported)
+                  ValueListenableBuilder<bool>(
+                    valueListenable: PrivacyController.hideInRecents,
+                    builder: (context, hide, _) => SwitchListTile(
+                      secondary: Icon(
+                        Icons.visibility_off_outlined,
+                        color: scheme.primary,
+                      ),
+                      title: const Text('Hide in recent apps'),
+                      subtitle: const Text(
+                        'Blank the app in the app switcher. Also blocks '
+                        'screenshots',
+                      ),
+                      value: hide,
+                      onChanged: (value) async {
+                        try {
+                          await PrivacyController.set(value);
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Could not change it: $e'),
+                              ),
+                            );
+                          }
                         }
-                      }
-                    },
+                      },
+                    ),
                   ),
-                ),
               ],
             ),
           ],

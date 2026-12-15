@@ -2,8 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iou_tracker/services/app_lock.dart';
+import 'package:iou_tracker/services/ledger_vault.dart';
 import 'package:iou_tracker/widgets/app_lock_gate.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sembast/sembast_memory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAuth implements DeviceAuth {
@@ -19,6 +21,14 @@ class _FakeAuth implements DeviceAuth {
     reasons.add(reason);
     return results.isEmpty ? UnlockResult.unlocked : results.removeAt(0);
   }
+}
+
+class _Record implements VaultRecordStore {
+  String? value;
+  @override
+  String? read() => value;
+  @override
+  void write(String? next) => value = next;
 }
 
 void main() {
@@ -196,5 +206,83 @@ void main() {
 
     expect(find.text('IOU Tracker is locked'), findsOneWidget);
     expect(auth.reasons.last, 'Unlock IOU Tracker');
+  });
+
+  group('on the web', () {
+    Future<void> openVault() async {
+      final vault = LedgerVault(
+        newDatabaseFactoryMemory(),
+        _Record(),
+        iterations: 10,
+      );
+      AppLock.vault = vault;
+      await AppLock.load();
+      await vault.create('correct horse');
+    }
+
+    test('it is on by default and can be turned off', () async {
+      await openVault();
+      expect(AppLock.supported, isTrue);
+      expect(AppLock.enabled.value, isTrue);
+      expect(AppLock.locked.value, isFalse, reason: 'just unlocked the ledger');
+
+      await AppLock.disable();
+      await AppLock.load();
+      expect(AppLock.enabled.value, isFalse);
+      AppLock.active();
+      now = now.add(const Duration(hours: 1));
+      AppLock.lockIfIdle();
+      expect(AppLock.locked.value, isFalse);
+      expect(await AppLock.enable(), isNull);
+      expect(AppLock.enabled.value, isTrue);
+    });
+
+    test('never locks before the ledger has been opened', () async {
+      AppLock.vault = LedgerVault(newDatabaseFactoryMemory(), _Record());
+      await AppLock.load();
+      AppLock.active();
+      now = now.add(const Duration(hours: 1));
+      AppLock.lockIfIdle();
+      expect(AppLock.locked.value, isFalse);
+    });
+
+    testWidgets('locks after five idle minutes; the passphrase reopens it', (
+      tester,
+    ) async {
+      await tester.runAsync(openVault);
+      await pumpApp(tester);
+
+      // Activity starts the five minutes again.
+      await tester.tap(find.text('Balances'));
+      now = now.add(const Duration(minutes: 4));
+      await tester.tap(find.text('Balances'));
+      now = now.add(const Duration(minutes: 4));
+      await tester.pump(const Duration(seconds: 15));
+      expect(AppLock.locked.value, isFalse);
+
+      now = now.add(const Duration(minutes: 1));
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pump();
+      expect(find.text('IOU Tracker is locked'), findsOneWidget);
+      expect(find.text('Balances').hitTestable(), findsNothing);
+      expect(auth.reasons, isEmpty, reason: 'no phone check on the web');
+
+      Future<void> enter(String passphrase) async {
+        await tester.enterText(find.byType(TextField), passphrase);
+        await tester.runAsync(() async {
+          await tester.tap(find.text('Unlock'));
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
+        await tester.pump();
+      }
+
+      await enter('wrong horse');
+      expect(find.textContaining('not right'), findsOneWidget);
+      expect(AppLock.locked.value, isTrue);
+      await enter('correct horse');
+      expect(find.text('IOU Tracker is locked'), findsNothing);
+      expect(find.text('Balances').hitTestable(), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 }
