@@ -60,8 +60,10 @@ class DashboardScreen extends StatelessWidget {
     final history = book.history();
     final recent = history.take(_recentCount).toList();
     final balances = book.balances.values;
-    final owed = balances.where((v) => v > 0).fold(0, (sum, v) => sum + v);
-    final owe = balances.where((v) => v < 0).fold(0, (sum, v) => sum - v);
+    final owed = balances.where((v) => v > 0).fold(0, safeAdd);
+    final owe = balances
+        .where((v) => v < 0)
+        .fold(0, (sum, v) => safeAdd(sum, -v));
     final overdue = overdueBalances(book, DateTime.now());
 
     void push(Widget screen) =>

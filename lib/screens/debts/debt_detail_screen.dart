@@ -34,7 +34,10 @@ Future<bool> applyEntryAction(
     return false;
   }
   final name = ledger.book.people[entry.personId]!.name;
-  final after = ledger.book.balances[entry.personId]! - entry.signedPaise;
+  final after = safeAdd(
+    ledger.book.balances[entry.personId]!,
+    -entry.signedPaise,
+  );
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(

@@ -44,14 +44,14 @@ List<BalancePoint> balanceSeries(
   var carried = false;
   for (final e in ordered) {
     if (from != null && e.date.isBefore(from)) {
-      running += e.signedPaise;
+      running = safeAdd(running, e.signedPaise);
       continue;
     }
     if (from != null && !carried) {
       points.add((date: from, balance: running));
       carried = true;
     }
-    running += e.signedPaise;
+    running = safeAdd(running, e.signedPaise);
     points.add((date: e.date, balance: running));
   }
   if (from != null && !carried) points.add((date: from, balance: running));

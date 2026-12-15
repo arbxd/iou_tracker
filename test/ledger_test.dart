@@ -3,6 +3,7 @@ import 'package:iou_tracker/models/ledger.dart';
 import 'package:iou_tracker/models/person.dart';
 import 'package:iou_tracker/services/ledger_store.dart';
 import 'package:iou_tracker/services/local_ledger_store.dart';
+import 'package:iou_tracker/utils/money_format.dart';
 import 'package:sembast/sembast_memory.dart';
 
 void main() {
@@ -81,5 +82,39 @@ void main() {
       throwsA(isA<LedgerChanged>()),
     );
     expect((await b.read()).backedUpVersion, 'v1');
+  });
+
+  test('sums stay within what JavaScript can hold exactly', () {
+    expect(safeAdd(maxSafePaise - 1, 1), maxSafePaise);
+    expect(safeAdd(-maxSafePaise, maxSafePaise), 0);
+    expect(() => safeAdd(maxSafePaise, 1), throwsFormatException);
+    expect(() => safeAdd(-maxSafePaise, -1), throwsFormatException);
+
+    final book = Ledger(
+      people: {
+        'p': Person(
+          id: 'p',
+          userId: 'device',
+          name: 'Asha',
+          avatarColorIndex: 0,
+          createdAt: DateTime(2026),
+        ),
+      },
+    );
+    void add(int i) => book.entries['$i'] = LedgerEntry(
+      id: '$i',
+      personId: 'p',
+      kind: EntryKind.lent,
+      amountPaise: maxEntryPaise,
+      date: DateTime(2026),
+    );
+    for (var i = 0; i < 9007; i++) {
+      add(i);
+    }
+    book.validate('device');
+    expect(book.balances['p'], 9007 * maxEntryPaise);
+    add(9007);
+    expect(() => book.validate('device'), throwsFormatException);
+    expect(() => book.balances, throwsFormatException);
   });
 }

@@ -153,7 +153,10 @@ class Ledger {
   Map<String, int> get balances => _balances ??= () {
     final totals = {for (final id in people.keys) id: 0};
     for (final entry in entries.values) {
-      totals[entry.personId] = totals[entry.personId]! + entry.signedPaise;
+      totals[entry.personId] = safeAdd(
+        totals[entry.personId]!,
+        entry.signedPaise,
+      );
     }
     return UnmodifiableMapView(totals);
   }();
@@ -178,7 +181,7 @@ class Ledger {
             open.isNotEmpty &&
             open.first.$2.sign != amount.sign) {
           final (id, rest) = open.removeFirst();
-          final left = rest + amount;
+          final left = safeAdd(rest, amount);
           if (left.sign == rest.sign && left != 0) {
             open.addFirst((id, left));
             amount = 0;
@@ -202,8 +205,10 @@ class Ledger {
   /// changed.
   Map<String, int> balancesAfter({LedgerEntry? previous, LedgerEntry? next}) {
     final after = <String, int>{};
-    void apply(String personId, int delta) =>
-        after[personId] = (after[personId] ?? balances[personId] ?? 0) + delta;
+    void apply(String personId, int delta) => after[personId] = safeAdd(
+      after[personId] ?? balances[personId] ?? 0,
+      delta,
+    );
     if (previous != null) apply(previous.personId, -previous.signedPaise);
     if (next != null) apply(next.personId, next.signedPaise);
     return after;
@@ -232,6 +237,9 @@ class Ledger {
         throw const FormatException('Invalid person in ledger.');
       }
     }
+    // Adding up every amount, whatever its direction, covers any balance,
+    // running balance or total the app can show.
+    var total = 0;
     for (final entry in entries.values) {
       if (!people.containsKey(entry.personId) ||
           entry.id.isEmpty ||
@@ -239,6 +247,7 @@ class Ledger {
           entry.amountPaise > maxEntryPaise) {
         throw const FormatException('Invalid transaction in ledger.');
       }
+      total = safeAdd(total, entry.amountPaise);
     }
   }
 

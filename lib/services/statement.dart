@@ -43,8 +43,10 @@ class Statement {
     final day = DateFormat('yyyy-MM-dd HH:mm');
     final due = DateFormat('yyyy-MM-dd');
     for (final e in book.history(personId).reversed) {
-      final balance = running[e.personId] =
-          (running[e.personId] ?? 0) + e.signedPaise;
+      final balance = running[e.personId] = safeAdd(
+        running[e.personId] ?? 0,
+        e.signedPaise,
+      );
       rows.add([
         day.format(e.date),
         book.people[e.personId]?.name ?? '',

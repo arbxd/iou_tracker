@@ -7,6 +7,20 @@ library;
 /// The largest single transaction: ₹9,99,99,99,999.99.
 const maxEntryPaise = 999999999999;
 
+/// The largest whole number JavaScript holds exactly (2^53 - 1). Beyond it the
+/// web version would silently round amounts.
+const maxSafePaise = 9007199254740991;
+
+/// [a] + [b], or a [FormatException] where the web version would lose paise.
+/// Every platform has the same limit, so a backup opens on all of them.
+int safeAdd(int a, int b) {
+  final sum = a + b;
+  if (sum > maxSafePaise || sum < -maxSafePaise) {
+    throw const FormatException('These amounts add up to too much to track.');
+  }
+  return sum;
+}
+
 /// Why [paise] cannot be saved as one transaction, or null when it can.
 String? amountProblem(int paise) => paise <= 0
     ? 'Enter an amount'
@@ -54,7 +68,7 @@ int parsePaise(String text) {
   if (match == null) return 0;
   final fraction = (match[2] ?? '').padRight(2, '0');
   final value = int.tryParse('${match[1]}$fraction') ?? 0;
-  return value >= 0 && value <= 9007199254740991 ? value : 0;
+  return value >= 0 && value <= maxSafePaise ? value : 0;
 }
 
 /// The plain form used to prefill amount fields: "1250.50".

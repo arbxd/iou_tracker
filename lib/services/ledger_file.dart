@@ -376,7 +376,8 @@ class ImportPerson {
     );
   }
 
-  int get netPaise => events.fold(0, (n, e) => n + e.kind.sign * e.amountPaise);
+  int get netPaise =>
+      events.fold(0, (n, e) => safeAdd(n, e.kind.sign * e.amountPaise));
 }
 
 class ImportEvent {
