@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as path;
 import 'package:sembast/sembast_io.dart';
@@ -8,6 +10,7 @@ import 'ledger_encryption.dart';
 
 const plainLedgerFile = 'iou-ledgers.db';
 const encryptedLedgerFile = 'iou-ledgers.enc.db';
+const ledgerLockFile = 'iou-ledgers.lock';
 
 /// Opens the on-device ledger encrypted with a key from [keys], moving an
 /// older unencrypted ledger across first.
@@ -16,13 +19,25 @@ const encryptedLedgerFile = 'iou-ledgers.enc.db';
 /// file, reopened and compared with the original before it replaces it. If
 /// any step fails the temporary file is removed and the unencrypted ledger is
 /// opened as before, so no data is lost and the move is retried next launch.
+///
+/// All of it happens under a lock file, so two copies of the app starting
+/// together cannot both create a key or both move the ledger.
 Future<Database> openEncryptedLedger(
   String directory,
   LedgerKeyStore keys, {
   DatabaseFactory? factory,
   DateTime Function() now = DateTime.now,
-}) async {
-  final dbFactory = factory ?? databaseFactoryIo;
+}) => withLockFile(
+  File(path.join(directory, ledgerLockFile)),
+  () => _open(directory, keys, factory ?? databaseFactoryIo, now),
+);
+
+Future<Database> _open(
+  String directory,
+  LedgerKeyStore keys,
+  DatabaseFactory dbFactory,
+  DateTime Function() now,
+) async {
   final plain = path.join(directory, plainLedgerFile);
   final encrypted = path.join(directory, encryptedLedgerFile);
   final temporary = '$encrypted.tmp';
@@ -113,7 +128,44 @@ Future<void> _deleteFile(String file) async {
   try {
     await File(file).delete();
   } catch (_) {
-    // Harmless: the encrypted file wins on every later launch, and the next
-    // launch tries again.
+    // Harmless: an encrypted ledger wins over an old plain one on every later
+    // launch, which tries again, and a lock left behind goes stale.
+  }
+}
+
+/// Runs [action] while holding [lock], a file only one caller can create at a
+/// time. Others wait for it to be deleted. The holder keeps its modified time
+/// fresh, so one left behind by a crash is recognised after [staleAfter] and
+/// removed.
+Future<T> withLockFile<T>(
+  File lock,
+  Future<T> Function() action, {
+  Duration staleAfter = const Duration(seconds: 15),
+}) async {
+  var failures = 0;
+  while (true) {
+    try {
+      await lock.create(exclusive: true);
+      break;
+    } on FileSystemException {
+      final stat = await lock.stat();
+      if (stat.type == FileSystemEntityType.notFound) {
+        // Just released, or the folder cannot be written to at all.
+        if (++failures > 20) rethrow;
+      } else if (DateTime.now().difference(stat.modified).abs() > staleAfter) {
+        await _deleteFile(lock.path);
+        continue;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+  final alive = Timer.periodic(staleAfter ~/ 5, (_) {
+    lock.setLastModified(DateTime.now()).ignore();
+  });
+  try {
+    return await action();
+  } finally {
+    alive.cancel();
+    await _deleteFile(lock.path);
   }
 }

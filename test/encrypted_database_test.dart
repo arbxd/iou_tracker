@@ -189,4 +189,90 @@ void main() {
     expect(unreadableLedgerSetAside.value, isTrue);
     expect(exists('$encryptedLedgerFile.unreadable-42'), isTrue);
   });
+
+  test(
+    'two launches at once create one key and move the ledger once',
+    () async {
+      await _savePlain(dir.path);
+      final running = <int>[0, 0]; // now, most at once
+      Future<Database> launch() async {
+        final slow = _SlowKeys(keys, running);
+        return openEncryptedLedger(dir.path, slow);
+      }
+
+      final dbs = await Future.wait([launch(), launch(), launch()]);
+      expect(running[1], 1, reason: 'one at a time');
+      for (final db in dbs) {
+        expect((await _read(db)).book.toJson(), _book().toJson());
+      }
+      await dbs.first.close();
+      expect(unreadableLedgerSetAside.value, isFalse);
+      expect(exists(plainLedgerFile), isFalse);
+      expect(exists(ledgerLockFile), isFalse);
+    },
+  );
+
+  test('a lock left behind by a crash is taken over', () async {
+    final lock = File(path.join(dir.path, ledgerLockFile))..createSync();
+    lock.setLastModifiedSync(
+      DateTime.now().subtract(const Duration(minutes: 1)),
+    );
+    await _savePlain(dir.path);
+    final db = await openEncryptedLedger(dir.path, keys);
+    expect((await _read(db)).version, 'v1');
+    await db.close();
+    expect(lock.existsSync(), isFalse);
+  });
+
+  test('a fresh lock is waited for, and released after a failure', () async {
+    final lock = File(path.join(dir.path, ledgerLockFile))..createSync();
+    var entered = false;
+    final waiting = withLockFile(lock, () async {
+      entered = true;
+      throw StateError('failed inside');
+    });
+    final failed = expectLater(waiting, throwsStateError);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(entered, isFalse);
+    lock.deleteSync();
+    await failed;
+    expect(entered, isTrue);
+    expect(lock.existsSync(), isFalse);
+  });
+
+  test('a holder that is still working keeps its lock', () async {
+    final lock = File(path.join(dir.path, ledgerLockFile));
+    const stale = Duration(seconds: 2);
+    var first = false;
+    final holding = withLockFile(lock, () async {
+      await Future<void>.delayed(stale * 2);
+      first = true;
+    }, staleAfter: stale);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await withLockFile(lock, () async {
+      expect(first, isTrue, reason: 'waited for the first to finish');
+    }, staleAfter: stale);
+    await holding;
+  });
+}
+
+/// Records how many launches use the key store at the same time.
+class _SlowKeys implements LedgerKeyStore {
+  _SlowKeys(this.keys, this.running);
+  final LedgerKeyStore keys;
+  final List<int> running;
+
+  Future<T> _slowly<T>(Future<T> Function() action) async {
+    running[0]++;
+    if (running[0] > running[1]) running[1] = running[0];
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    final result = await action();
+    running[0]--;
+    return result;
+  }
+
+  @override
+  Future<List<int>?> read() => _slowly(keys.read);
+  @override
+  Future<void> write(List<int> key) => _slowly(() => keys.write(key));
 }
