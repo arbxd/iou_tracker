@@ -70,7 +70,7 @@ class AppLock {
 
   static const _prefsKey = 'app_lock';
   static const _channel = MethodChannel('iou_tracker/privacy');
-  static const relockAfter = Duration(seconds: 30);
+  static const relockAfter = Duration(seconds: 10);
   static const sessionTimeout = Duration(minutes: 5);
 
   /// The passphrase-protected ledger on the web; null elsewhere.

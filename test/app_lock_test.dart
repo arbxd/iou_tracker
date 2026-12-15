@@ -120,15 +120,15 @@ void main() {
     expect(AppLock.locked.value, isTrue);
   });
 
-  test('locks again only after 30 seconds away', () async {
+  test('locks again only after 10 seconds away', () async {
     await AppLock.enable();
     AppLock.left();
-    now = now.add(const Duration(seconds: 29));
+    now = now.add(const Duration(seconds: 9));
     AppLock.returned();
     expect(AppLock.locked.value, isFalse);
 
     AppLock.left();
-    now = now.add(const Duration(seconds: 30));
+    now = now.add(const Duration(seconds: 10));
     AppLock.returned();
     expect(AppLock.locked.value, isTrue);
   });
