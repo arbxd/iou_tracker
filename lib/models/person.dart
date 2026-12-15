@@ -1,4 +1,7 @@
 class Person {
+  /// The longest name that can be entered, in characters as people see them.
+  static const maxNameLength = 100;
+
   final String id;
   final String userId;
   final String name;

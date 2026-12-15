@@ -1,5 +1,7 @@
 import 'dart:collection';
 
+import 'package:characters/characters.dart';
+
 import '../utils/money_format.dart';
 import 'person.dart';
 
@@ -27,6 +29,9 @@ class LedgerEntry {
     this.dueDate,
     this.splitGroupId,
   });
+
+  /// The longest note that can be entered, in characters as people see them.
+  static const maxNoteLength = 500;
 
   final String id;
   final String personId;
@@ -263,6 +268,30 @@ class Ledger {
         throw const FormatException('Invalid transaction in ledger.');
       }
       total = safeAdd(total, entry.amountPaise);
+    }
+  }
+
+  /// Throws when a name or note that is new or different from [previous] is
+  /// too long. Separate from [validate], which also runs on saved ledgers and
+  /// backups: a long note from before the limit must not stop those opening.
+  void checkTextLimits(Ledger previous) {
+    for (final p in people.values) {
+      if (p.name != previous.people[p.id]?.name &&
+          p.name.characters.length > Person.maxNameLength) {
+        throw const FormatException(
+          'Names can have up to ${Person.maxNameLength} characters.',
+        );
+      }
+    }
+    for (final e in entries.values) {
+      final note = e.note;
+      if (note != null &&
+          note != previous.entries[e.id]?.note &&
+          note.characters.length > LedgerEntry.maxNoteLength) {
+        throw const FormatException(
+          'Notes can have up to ${LedgerEntry.maxNoteLength} characters.',
+        );
+      }
     }
   }
 

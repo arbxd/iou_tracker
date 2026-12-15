@@ -311,3 +311,14 @@ void showUndoSnackBar(
       ),
     );
 }
+
+/// For `TextField.buildCounter`: shows how much is left only once a field is
+/// nearly full, so ordinary entries stay uncluttered.
+Widget? counterNearLimit(
+  BuildContext context, {
+  required int currentLength,
+  required int? maxLength,
+  required bool isFocused,
+}) => maxLength == null || currentLength < maxLength * 0.8
+    ? null
+    : Text('$currentLength/$maxLength');

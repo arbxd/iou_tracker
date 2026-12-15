@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:iou_tracker/models/ledger.dart';
 import 'package:iou_tracker/models/person.dart';
+import 'package:iou_tracker/services/ledger_controller.dart';
 import 'package:iou_tracker/services/ledger_store.dart';
 import 'package:iou_tracker/services/local_ledger_store.dart';
 import 'package:iou_tracker/utils/money_format.dart';
@@ -117,4 +118,51 @@ void main() {
     expect(() => book.validate('device'), throwsFormatException);
     expect(() => book.balances, throwsFormatException);
   });
+
+  test(
+    'names and notes have a length limit that old data may exceed',
+    () async {
+      final db = await newDatabaseFactoryMemory().openDatabase('limits');
+      addTearDown(db.close);
+      final ledger = LedgerController(
+        LocalLedgerStore('device', database: Future.value(db)),
+      );
+      addTearDown(ledger.dispose);
+      await ledger.refresh();
+      Future<Person> add(String name) =>
+          ledger.addPerson(name: name, avatarColorIndex: 0);
+      LedgerEntry entry(String personId, String note, {int paise = 100}) =>
+          LedgerEntry(
+            id: 'e',
+            personId: personId,
+            kind: EntryKind.lent,
+            amountPaise: paise,
+            date: DateTime(2026),
+            note: note,
+          );
+
+      // Counted as people see them: one family emoji is one character.
+      await add('👨‍👩‍👧' * 100);
+      await expectLater(add('a' * 101), throwsFormatException);
+      final p = await add('a' * 100);
+      final tooLong = entry(p.id, 'n' * 501);
+      await ledger.change((b) => b.entries['e'] = entry(p.id, 'n' * 500));
+      await expectLater(
+        ledger.change((b) => b.entries['e'] = tooLong),
+        throwsFormatException,
+      );
+      expect(ledger.book.entries['e']!.note, hasLength(500));
+
+      // A backup from before the limit imports, opens and can still be edited.
+      await ledger.change((b) => b.entries['e'] = tooLong, typed: false);
+      await ledger.refresh();
+      expect(ledger.loadError, isNull);
+      await ledger.change(
+        (b) => b.entries['e'] = entry(p.id, 'n' * 501, paise: 200),
+      );
+      final deleted = ledger.book.entries['e']!;
+      await ledger.change((b) => b.entries.remove('e'));
+      expect(await ledger.undoDelete(entries: [deleted]), 1);
+    },
+  );
 }

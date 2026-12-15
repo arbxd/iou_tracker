@@ -101,26 +101,28 @@ class LedgerController extends ChangeNotifier {
     }
   }
 
-  Future<T> change<T>(T Function(Ledger book) edit, {String? expected}) =>
-      _lock.synchronized(() async {
-        final current = snapshot!;
-        if (expected != null && current.version != expected) {
-          throw LedgerChanged();
-        }
-        final next = current.book.copy();
-        final result = edit(next);
-        next.validate(owner);
-        await _save(
-          current.version,
-          LedgerSnapshot(
-            next,
-            uuid.v4(),
-            backedUpVersion: current.backedUpVersion,
-          ),
-        );
-        _scheduleBackup();
-        return result;
-      });
+  /// Applies [edit] and saves. [typed] is false for data that was accepted
+  /// before, such as a backup file, which may be over today's length limits.
+  Future<T> change<T>(
+    T Function(Ledger book) edit, {
+    String? expected,
+    bool typed = true,
+  }) => _lock.synchronized(() async {
+    final current = snapshot!;
+    if (expected != null && current.version != expected) {
+      throw LedgerChanged();
+    }
+    final next = current.book.copy();
+    final result = edit(next);
+    next.validate(owner);
+    if (typed) next.checkTextLimits(current.book);
+    await _save(
+      current.version,
+      LedgerSnapshot(next, uuid.v4(), backedUpVersion: current.backedUpVersion),
+    );
+    _scheduleBackup();
+    return result;
+  });
 
   bool get hasUnbackedChanges {
     final s = snapshot;
@@ -191,6 +193,8 @@ class LedgerController extends ChangeNotifier {
     return p;
   }, expected: expected);
 
+  static const splitNotePrefix = 'Split: ';
+
   Future<void> splitExpense(String description, ExpenseSplit split) =>
       change((book) {
         split.validate();
@@ -203,7 +207,7 @@ class LedgerController extends ChangeNotifier {
             personId: share.key,
             kind: EntryKind.lent,
             amountPaise: share.value,
-            note: 'Split: $description',
+            note: '$splitNotePrefix$description',
             splitGroupId: group,
             date: now,
           );
@@ -227,7 +231,7 @@ class LedgerController extends ChangeNotifier {
       }
     }
     return restored;
-  });
+  }, typed: false);
 
   /// Only an explicit user choice can supersede branches not in our baseline.
   Future<void> backUp({

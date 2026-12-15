@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../config/theme.dart';
 import '../../models/person.dart';
 import '../../services/ledger_controller.dart';
+import '../../widgets/ui_kit.dart';
 
 /// Asks for a name and optional phone, saves the person and returns them
 /// (null if cancelled). A name already in use is allowed, with a hint to add
@@ -79,6 +80,11 @@ class _AddPersonFormState extends State<_AddPersonForm> {
       setState(() => _error = 'Enter a name');
       return;
     }
+    // Text carried over from a search is not cut by the field's own limit.
+    if (name.characters.length > Person.maxNameLength) {
+      setState(() => _error = 'Use up to ${Person.maxNameLength} characters');
+      return;
+    }
     final phone = _phone.text.trim();
     Navigator.pop(context, (name, phone.isEmpty ? null : phone));
   }
@@ -112,6 +118,8 @@ class _AddPersonFormState extends State<_AddPersonForm> {
               TextField(
                 controller: _name,
                 autofocus: true,
+                maxLength: Person.maxNameLength,
+                buildCounter: counterNearLimit,
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
                 onChanged: (_) => setState(() => _error = null),

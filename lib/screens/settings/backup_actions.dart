@@ -181,7 +181,11 @@ class BackupActions {
       say('Nothing new to import.');
       return;
     }
-    await ledger.change(preview.writeTo, expected: snapshot.version);
+    await ledger.change(
+      preview.writeTo,
+      expected: snapshot.version,
+      typed: false,
+    );
     say(
       replace
           ? 'Restored ${preview.book.people.length} people and ${preview.book.entries.length} transactions.'

@@ -423,6 +423,8 @@ class _AddDebtScreenState extends State<AddDebtScreen> {
           TextField(
             controller: _descController,
             focusNode: _noteFocus,
+            maxLength: LedgerEntry.maxNoteLength,
+            buildCounter: counterNearLimit,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => _submit(),

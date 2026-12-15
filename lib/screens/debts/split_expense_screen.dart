@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../config/theme.dart';
 import '../../models/expense_split.dart';
+import '../../models/ledger.dart';
 import '../../models/person.dart';
 import '../../services/ledger_controller.dart';
 import '../../utils/money_format.dart';
@@ -153,6 +154,10 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
           const _Label('What was it for?'),
           TextField(
             controller: _descController,
+            maxLength:
+                LedgerEntry.maxNoteLength -
+                LedgerController.splitNotePrefix.length,
+            buildCounter: counterNearLimit,
             textCapitalization: TextCapitalization.sentences,
             textInputAction: TextInputAction.next,
             onChanged: (_) => setState(() {}),
