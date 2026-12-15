@@ -71,6 +71,8 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
-  <script src="flutter_bootstrap.js" async></script>
+  <!-- The version skips a cached copy from before the policy above, which
+       would load the graphics engine from an address it now refuses. -->
+  <script src="flutter_bootstrap.js?v=2" async></script>
 </body>
 </html>
