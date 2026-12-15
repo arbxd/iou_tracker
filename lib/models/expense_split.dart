@@ -13,20 +13,30 @@ class ExpenseSplit {
 
   /// Splits [total] equally. With [includeMe] the user takes one share too,
   /// placed last so any leftover paise fall on the others.
+  ///
+  /// The leftover paise go to consecutive people starting at [firstExtra],
+  /// wrapping around. Pass a random number for each new split so the same
+  /// people do not always pay more.
   factory ExpenseSplit.equal(
     String total,
     Set<String> personIds, {
     bool includeMe = false,
+    int firstExtra = 0,
   }) {
     final totalPaise = parsePaise(total);
-    final ids = [...personIds.where((id) => id != me), if (includeMe) me];
-    if (ids.isEmpty) return ExpenseSplit._(totalPaise, {});
+    final others = personIds.where((id) => id != me).toList();
+    final count = others.length + (includeMe ? 1 : 0);
+    if (count == 0) return ExpenseSplit._(totalPaise, {});
 
-    final baseShare = totalPaise ~/ ids.length;
-    final extraPaise = totalPaise % ids.length;
+    final baseShare = totalPaise ~/ count;
+    // Always fewer than the shares, so never more than one for each other.
+    final extraPaise = totalPaise % count;
     return ExpenseSplit._(totalPaise, {
-      for (final (index, personId) in ids.indexed)
-        personId: baseShare + (index < extraPaise ? 1 : 0),
+      for (final (index, personId) in others.indexed)
+        personId:
+            baseShare +
+            ((index - firstExtra) % others.length < extraPaise ? 1 : 0),
+      if (includeMe) me: baseShare,
     });
   }
 

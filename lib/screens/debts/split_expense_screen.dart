@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +30,10 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
   bool _isLoading = false;
   bool _equalSplit = true;
   bool _includeMe = false;
+
+  /// Who leftover paise start with. Picked once, so the shares on screen are
+  /// the ones that are saved.
+  final _firstExtra = Random().nextInt(1 << 20);
   final Map<String, TextEditingController> _customAmounts = {};
 
   @override
@@ -47,6 +53,7 @@ class _SplitExpenseScreenState extends State<SplitExpenseScreen> {
         _amountController.text,
         _selectedIds,
         includeMe: _includeMe,
+        firstExtra: _firstExtra,
       );
     }
     return ExpenseSplit.custom(_amountController.text, {

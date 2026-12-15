@@ -109,4 +109,27 @@ void main() {
       }
     },
   );
+
+  test('leftover paise start at a given person, so everyone takes a turn', () {
+    for (final includeMe in [false, true]) {
+      // 2 left over: 100.01 in three, or 100.02 in four with me.
+      final total = includeMe ? '100.02' : '100.01';
+      final extra = {for (final id in people) id: 0};
+      for (var first = 0; first < 300; first++) {
+        final split = ExpenseSplit.equal(
+          total,
+          people,
+          includeMe: includeMe,
+          firstExtra: first,
+        );
+        split.validate();
+        final base = split.totalPaise ~/ split.sharesInPaise.length;
+        for (final share in split.owedShares.entries) {
+          extra[share.key] = extra[share.key]! + share.value - base;
+        }
+        if (includeMe) expect(split.myPaise, base);
+      }
+      expect(extra.values, everyElement(200));
+    }
+  });
 }
