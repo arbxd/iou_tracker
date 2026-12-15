@@ -135,6 +135,17 @@ void main() {
     expect(c.book.entries, isEmpty);
   });
 
+  test('an undo that would leave an invalid ledger changes nothing', () async {
+    final c = await open();
+    final before = c.snapshot!;
+    await expectLater(
+      c.undoDelete(entries: [lent('1', 100), lent('broken', 0)]),
+      throwsFormatException,
+    );
+    expect(c.snapshot!.version, before.version);
+    expect(c.book.toJson(), before.book.toJson());
+  });
+
   testWidgets('a reminder is reviewed, edited and copied, never sent', (
     tester,
   ) async {

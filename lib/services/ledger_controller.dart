@@ -230,6 +230,8 @@ class LedgerController extends ChangeNotifier {
         restored++;
       }
     }
+    // Never save a ledger that an undo has left inconsistent.
+    book.validate(owner);
     return restored;
   }, typed: false);
 
