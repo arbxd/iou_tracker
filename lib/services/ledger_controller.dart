@@ -147,11 +147,14 @@ class LedgerController extends ChangeNotifier {
 
   void _scheduleBackup() {
     if (_drive == null || _closed || backupNeedsTap) return;
-    final scheduledDrive = _drive;
     _backupTimer?.cancel();
     _backupTimer = Timer(const Duration(seconds: 3), () async {
+      // Read now, not when the timer was set: the owner may have signed out
+      // or switched accounts since.
+      final drive = _drive;
+      if (drive == null || _closed) return;
       try {
-        await backUp(expectedDrive: scheduledDrive);
+        await backUp(expectedDrive: drive);
       } catch (_) {
         // Manual and automatic failures are reported by backUp.
       }
