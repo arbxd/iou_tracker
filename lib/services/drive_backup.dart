@@ -187,8 +187,11 @@ class DriveBackup {
     return results;
   }
 
-  /// Deletes only the exact reviewed prefix, oldest first. Recheck the graph
-  /// between requests so a failed or interrupted cleanup is safe to review again.
+  static const _cleanupBatch = 5;
+
+  /// Deletes only the exact reviewed prefix, oldest first. Rechecks the graph
+  /// before every batch so a failed or interrupted cleanup is safe to review
+  /// again, without listing every file for each deletion.
   Future<void> cleanup(List<DriveRevision> reviewed) async {
     if (reviewed.isEmpty) return;
     final heads = DriveRevision.heads(await list());
@@ -197,26 +200,33 @@ class DriveBackup {
     }
     // Confirm the copy retained as current can actually be restored.
     await download(heads.single, owner);
-    for (final r in reviewed) {
+    for (var done = 0; done < reviewed.length; done += _cleanupBatch) {
+      final batch = reviewed.skip(done).take(_cleanupBatch).toList();
       final current = await list();
       final tips = DriveRevision.heads(current);
       if (tips.length != 1 || tips.single.fileId != heads.single.fileId) {
         throw StateError('Drive history changed. Review cleanup again.');
       }
-      final candidates = DriveRevision.cleanupCandidates(
+      final oldest = DriveRevision.cleanupCandidates(
         current,
         DateTime.now(),
-      );
-      if (candidates.isEmpty ||
-          candidates.first.fileId != r.fileId ||
-          candidates.first.version != r.version) {
-        throw StateError('Drive history changed. Review cleanup again.');
+      ).take(_cleanupBatch).toList();
+      for (final (i, r) in batch.indexed) {
+        if (i >= oldest.length ||
+            oldest[i].fileId != r.fileId ||
+            oldest[i].version != r.version) {
+          throw StateError('Drive history changed. Review cleanup again.');
+        }
       }
-      await _response(
-        await _client
-            .delete(_fileUri(r.fileId), headers: await _authorized())
-            .timeout(_timeout),
-      );
+      // One after another, oldest first: stopping anywhere leaves a history
+      // without gaps.
+      for (final r in batch) {
+        await _response(
+          await _client
+              .delete(_fileUri(r.fileId), headers: await _authorized())
+              .timeout(_timeout),
+        );
+      }
     }
   }
 

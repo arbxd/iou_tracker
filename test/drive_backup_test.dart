@@ -15,7 +15,7 @@ void main() {
   final content = <String, String>{};
   const email = 'demo@example.test';
   String authorizedEmail = email;
-  int nextFile = 0;
+  int nextFile = 0, listings = 0;
   int? downloadError, uploadError;
   bool loseUploadResponse = false;
   Completer<void>? downloadStarted, resumeDownload;
@@ -51,6 +51,7 @@ void main() {
       return json({'id': id});
     }
     if (request.url.path == '/drive/v3/files') {
+      listings++;
       expect(request.url.queryParameters['spaces'], 'appDataFolder');
       return json({'files': files.values.toList()});
     }
@@ -365,7 +366,9 @@ void main() {
       'book': {'schema': 1, 'people': [], 'entries': []},
     });
 
+    listings = 0;
     await drive.cleanup(candidates);
+    expect(listings, 1 + (candidates.length / 5).ceil());
     final kept = await drive.list();
     expect(kept.length, 50 - candidates.length);
     expect(DriveRevision.heads(kept).single.version, 'v49');
