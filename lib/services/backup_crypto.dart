@@ -19,7 +19,7 @@ class BackupCrypto {
 
   static bool isEncrypted(String raw) {
     try {
-      final data = jsonDecode(raw.replaceFirst('﻿', '').trim());
+      final data = jsonDecode(raw.replaceAll('\uFEFF', '').trim());
       return data is Map && data['format'] == format;
     } on FormatException {
       return false;
@@ -55,7 +55,7 @@ class BackupCrypto {
     final List<int> salt, nonce, cipherText, mac;
     final int iterations;
     try {
-      data = jsonDecode(raw.replaceFirst('﻿', '').trim()) as Map;
+      data = jsonDecode(raw.replaceAll('\uFEFF', '').trim()) as Map;
       if (data['format'] != format ||
           data['version'] != 1 ||
           data['kdf'] != 'PBKDF2-HMAC-SHA256' ||

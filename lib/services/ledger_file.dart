@@ -75,7 +75,7 @@ class LedgerFile {
   static ImportPlan parse(String raw) {
     final Object? decoded;
     try {
-      decoded = jsonDecode(raw.replaceFirst('﻿', '').trim());
+      decoded = jsonDecode(raw.replaceAll('\uFEFF', '').trim());
     } on FormatException {
       throw const ImportFormatException('This file is not valid JSON.');
     }

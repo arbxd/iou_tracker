@@ -328,4 +328,16 @@ void main() {
       );
     }
   });
+
+  test('extra byte order marks in a backup file are ignored', () async {
+    final file = _whoOwesMe({
+      'Asha': [_e(100, 1000)],
+    });
+    expect(LedgerFile.parse('\uFEFF\uFEFF \uFEFF$file\uFEFF').entryCount, 1);
+
+    final locked = await BackupCrypto.encrypt(file, 'secret', iterations: 10);
+    final marked = '\uFEFF{\uFEFF${locked.substring(1)}';
+    expect(BackupCrypto.isEncrypted(marked), isTrue);
+    expect(await BackupCrypto.decrypt(marked, 'secret'), file);
+  });
 }
