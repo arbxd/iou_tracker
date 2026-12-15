@@ -5,9 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'drive_backup.dart';
+import 'google_account_store.dart';
 import 'ledger_controller.dart';
 import 'local_ledger_store.dart';
 
@@ -32,21 +32,23 @@ class Accounts extends ChangeNotifier {
   // On the web there is no separate sign-in: one authorization popup
   // identifies the account and grants Drive access together.
   static const _webScopes = ['openid', 'email', DriveBackup.scope];
-  static const _idKey = 'google_id';
-  static const _emailKey = 'google_email';
+  static const _saved = GoogleAccountStore();
 
   late final LedgerController ledger;
   GoogleUser? google;
-  SharedPreferences? _prefs;
   Future<void>? _sdkReady;
 
   Future<void> start() async {
     ledger = LedgerController(LocalLedgerStore(deviceOwner));
     unawaited(ledger.refresh());
     if (!supportsGoogle) return;
-    final prefs = _prefs = await SharedPreferences.getInstance();
     _initializeGoogle().ignore();
-    final id = prefs.getString(_idKey), email = prefs.getString(_emailKey);
+    final String? id, email;
+    try {
+      (:id, :email) = await _saved.read();
+    } catch (_) {
+      return; // No secret store right now: the ledger still opens.
+    }
     if (id != null && email != null) {
       google = GoogleUser(id, email);
       await ledger.connectDrive(_driveFor(google!));
@@ -81,12 +83,13 @@ class Accounts extends ChangeNotifier {
       ]);
       user = GoogleUser(account.id, account.email);
     }
-    final prefs = _prefs!;
-    final previous = prefs.getString(_idKey);
-    await prefs.remove(_emailKey);
-    await ledger.connectDrive(_driveFor(user), newAccount: previous != user.id);
-    await prefs.setString(_idKey, user.id);
-    await prefs.setString(_emailKey, user.email);
+    final previous = await _saved.read();
+    await _saved.forgetEmail();
+    await ledger.connectDrive(
+      _driveFor(user),
+      newAccount: previous.id != user.id,
+    );
+    await _saved.save(user.id, user.email);
     google = user;
     notifyListeners();
     return user;
@@ -94,7 +97,7 @@ class Accounts extends ChangeNotifier {
 
   Future<void> disconnectGoogle() async {
     // The ID stays, so reconnecting the same account keeps its backup history.
-    await _prefs!.remove(_emailKey);
+    await _saved.forgetEmail();
     google = null;
     await ledger.connectDrive(null);
     notifyListeners();
@@ -150,11 +153,10 @@ class Accounts extends ChangeNotifier {
     user.id,
     user.email,
     (interactive) async {
-      final prefs = _prefs!;
-      await prefs.reload();
+      final saved = await _saved.read();
       if (google?.id != user.id ||
-          prefs.getString(_idKey) != user.id ||
-          prefs.getString(_emailKey) != user.email) {
+          saved.id != user.id ||
+          saved.email != user.email) {
         throw StateError('Google account changed.');
       }
       await _initializeGoogle();
