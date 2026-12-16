@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (16 December 2026)
 
 ### Security
 - Web: the ledger is now encrypted with a passphrase you choose. You are asked
